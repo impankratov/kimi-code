@@ -530,6 +530,7 @@ export function usePromptPipeline(rawState: ExtendedState, deps: PromptPipelineD
       promptStore().inFlightBySession[sid] === true ||
       promptStore().isContinueTurnStarting(sid) ||
       isMainTurnRunning?.(sid) === true ||
+      isCompacting?.(sid) === true ||
       hasUnechoedPrompt?.(sid) === true
     );
   }
