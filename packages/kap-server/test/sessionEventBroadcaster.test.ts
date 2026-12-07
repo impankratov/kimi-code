@@ -2974,11 +2974,15 @@ describe('SessionEventBroadcaster', () => {
       const idle = new Promise<void>((resolve) => {
         releaseIdle = resolve;
       });
+      let notifyQueue: (() => void) | undefined;
       Object.assign(main.accessor.get(IAgentLoopService) as Record<string, unknown>, {
         snapshot: () => ({ state: running ? 'running' : 'idle' }),
         loop: {
           state: { inbox: { commands: [], notify: [], remind: [] } },
-          onDidChangeQueue: () => () => {},
+          onDidChangeQueue: (listener: () => void) => {
+            notifyQueue = listener;
+            return () => {};
+          },
           waitForIdle: () => idle,
         },
       });
@@ -2993,6 +2997,10 @@ describe('SessionEventBroadcaster', () => {
       expect(statuses()).toEqual(['idle']);
 
       running = true;
+      notifyQueue?.();
+      await settle();
+      expect(statuses()).toEqual(['idle', 'running']);
+
       main.bus.emit(agentEvent('core.loop.event', {
         agentId: 'main',
         event: { type: 'prompt.canceled', promptId: 'p1', canceled: true, startingTurnId: 1 },
