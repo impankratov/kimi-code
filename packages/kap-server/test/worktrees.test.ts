@@ -683,9 +683,8 @@ describe('server-v2 session worktrees', () => {
       gate.mockRestore();
     });
 
-    const submitted = post<{ status: string }>(`/sessions/${created.id}/prompts`, {
+    const submitted = put<{ status: string }>(`/sessions/${created.id}/prompts/msg_stopped_before_hold`, {
       content: [{ type: 'text', text: 'stopped before it is held' }],
-      prompt_id: 'msg_stopped_before_hold',
     });
     await holdChecking.promise;
     const aborted = await post(`/sessions/${created.id}/prompts/msg_stopped_before_hold:abort`);

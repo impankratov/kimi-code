@@ -25,7 +25,7 @@ const STOPPED_TEXT = 'hold-at-gate and stop me while I am prepared';
 const STOPPED_SKILL = 'stopped-early';
 const STOPPED_EARLY: ReadonlyArray<readonly [string, (kap: ScenarioFixtures['kap'], sessionId: string) => Promise<unknown>]> = [
   ['a prompt', (kap, sessionId) => kap.prompt(sessionId, STOPPED_TEXT, { promptId: 'p_stopped_early' })],
-  ['a prompt with a skill', (kap, sessionId) => kap.rest.post(`/api/v1/sessions/${sessionId}/prompts`, { prompt_id: 'p_stopped_early', content: [{ type: 'text', text: STOPPED_TEXT }], skills: [{ name: STOPPED_SKILL }] })],
+  ['a prompt with a skill', (kap, sessionId) => kap.rest.put(`/api/v1/sessions/${sessionId}/prompts/p_stopped_early`, { content: [{ type: 'text', text: STOPPED_TEXT }], skills: [{ name: STOPPED_SKILL }] })],
 ];
 
 const test = base.extend<ScenarioFixtures>(

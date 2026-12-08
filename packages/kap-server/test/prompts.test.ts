@@ -722,11 +722,10 @@ describe('server-v2 /api/v1 prompts', () => {
     });
 
     try {
-      const submitted = call<PromptItemWire>('POST', `/api/v1/sessions/${id}/prompts`, {
+      const submitted = call<PromptItemWire>('PUT', `/api/v1/sessions/${id}/prompts/submission-early-stop`, {
         content: [{ type: 'text', text: 'stopped while it is prepared' }],
         model: 'example-model',
         skills: withSkills ? [{ name: 'update-config' }] : undefined,
-        prompt_id: 'submission-early-stop',
       });
       await prepareStarted;
       const aborted = await call<{ aborted: boolean }>('POST', `/api/v1/sessions/${id}/prompts/submission-early-stop:abort`);
@@ -798,10 +797,9 @@ describe('server-v2 /api/v1 prompts', () => {
     });
 
     try {
-      const submitted = call<PromptItemWire>('POST', `/api/v1/sessions/${id}/prompts`, {
+      const submitted = call<PromptItemWire>('PUT', `/api/v1/sessions/${id}/prompts/submission-stale-stop`, {
         content: [{ type: 'text', text: 'stopped while the session reloads' }],
         skills: [{ name: 'update-config' }],
-        prompt_id: 'submission-stale-stop',
       });
       await reloadStarted;
       const aborted = await call<{ aborted: boolean }>('POST', `/api/v1/sessions/${id}/prompts/submission-stale-stop:abort`);
