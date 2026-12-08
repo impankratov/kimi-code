@@ -1022,7 +1022,12 @@ function openerPromptId(turn: ConversationTurn | undefined): string | undefined 
 function mainPromptIdToAbort(sessionId: string): string | undefined {
   const tail = mainTurnsOf(sessionId).at(-1);
   if (tail?.status === 'running') return openerPromptId(tail);
-  const pending = unechoedOptimisticMessages(sessionId).at(-1);
+  if (isMainCompactingOrStarting(sessionId)) return undefined;
+  const queued = new Set((promptStore().queueBySession[sessionId] ?? []).map((input) => input.promptId));
+  const pending = unechoedOptimisticMessages(sessionId).findLast((message) => {
+    const promptId = promptIdOf(message);
+    return promptId !== undefined && !queued.has(promptId);
+  });
   return pending === undefined ? undefined : promptIdOf(pending);
 }
 

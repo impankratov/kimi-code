@@ -658,6 +658,32 @@ describe('conversation events in the client', () => {
     expect(abortPrompt).toHaveBeenLastCalledWith('s1', 'msg_opener');
   });
 
+  it('cancels a running compaction over session cancel instead of aborting a prompt queued behind it', async () => {
+    const h = await boot();
+    const abortPrompt = vi.fn(async () => ({ aborted: true }));
+    const cancelSession = vi.fn(async () => ({ cancelled: true }));
+    clientApiMock['abortPrompt'] = abortPrompt;
+    clientApiMock['cancelSession'] = cancelSession;
+
+    h.startTurn('s1', 0, 'p_a', 'turn A');
+    h.submitPrompt.mockResolvedValueOnce({
+      promptId: 'p_b',
+      userMessageId: 'p_b',
+      status: 'queued',
+      acceptedAs: 'queue',
+    });
+    await expect(h.client.sendPrompt(h.client.createPromptEnvelope({ text: 'queued B' }))).resolves.toBe('queued');
+    h.endTurn('s1', 0, 'interrupted');
+    h.queue('s1', [{ commandId: 'p_b', promptId: 'p_b', kind: 'prompt', content: [{ type: 'text', text: 'queued B' }], createdAt: AT }]);
+    h.agentStatus('s1', 'compacting');
+    expect(h.client.working.value).toBe(true);
+
+    await expect(h.client.abortCurrentPrompt()).resolves.toBe(true);
+
+    expect(abortPrompt).not.toHaveBeenCalled();
+    expect(cancelSession).toHaveBeenCalledWith('s1');
+  });
+
   it('reads how the last main turn ended from the conversation, so undoing a stopped turn clears it', async () => {
     const h = await boot();
     h.frame('s1', {
