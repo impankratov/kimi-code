@@ -1900,19 +1900,25 @@ function passSubmitGate(): boolean {
 function handleRunningSend(delivery: 'steer' | 'queue'): void {
   if (sending.value) return;
   const decision = currentSubmitDecision();
+  const isCompact = decision.kind === 'builtin-command' && (decision.cmd === '/compact' || decision.cmd.startsWith('/compact '));
   if (
+    !isCompact &&
     decision.kind !== 'submit' &&
     decision.kind !== 'multi-skill-activation' &&
     !(decision.kind === 'prompt-command' && decision.target === 'main')
   ) {
     return;
   }
-  if (!passSubmitGate()) return;
+  if (isBlockedByProjectTrust(decision) || !passSubmitGate()) return;
   const snapshot = editor?.getSnapshot();
   const restoreEntries = snapshotAttachmentEntries(activeAttachmentEntries.value);
   history.push(decision.historyText, snapshot);
   historyEntrySnapshot = null;
   if (props.deferSubmitReset !== true || decision.kind === 'prompt-command') clearAfterDispatch();
+  if (decision.kind === 'builtin-command') {
+    emit('command', { cmd: decision.cmd, attachments: [], restoreText: decision.restoreText, restoreEntries, snapshot, editText: decision.editText });
+    return;
+  }
   if (decision.kind === 'prompt-command') {
     emit('command', { cmd: decision.cmd, attachments: decision.attachments, restoreText: decision.restoreText, restoreEntries, snapshot, editText: decision.editText, delivery });
     return;
@@ -2132,7 +2138,7 @@ function handleKeydown(e: KeyboardEvent): boolean {
       slashActive.value = (slashActive.value - 1 + slashItems.value.length) % slashItems.value.length;
       return true;
     }
-    if (e.key === 'Enter') {
+    if (e.key === 'Enter' && !e.metaKey && !e.ctrlKey) {
       e.preventDefault();
       const item = slashItems.value[slashActive.value];
       if (item) selectSlashCommand(item);

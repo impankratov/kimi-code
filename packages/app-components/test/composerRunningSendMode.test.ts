@@ -118,9 +118,10 @@ afterEach(() => {
 async function mountFreshComposer(locale: 'zh' | 'en' = 'zh') {
   const { initClientApi } = await import('@moonshot-ai/app-client/client');
   initClientApi(createFakeKimiWebApi());
-  const [{ default: Composer }, { useAppDialogs, useRunningSendMode }] = await Promise.all([
+  const [{ default: Composer }, { useAppDialogs, useRunningSendMode }, { liveComposerEditorFor }] = await Promise.all([
     import('../src/composer/Composer.vue'),
     import('@moonshot-ai/app-client/composables'),
+    import('@moonshot-ai/app-composer/runtime'),
   ]);
   let composerRef!: InstanceType<typeof Composer>;
   let dialogs!: ReturnType<typeof useAppDialogs>;
@@ -155,6 +156,7 @@ async function mountFreshComposer(locale: 'zh' | 'en' = 'zh') {
     commands,
     dialogs,
     runningMode,
+    liveComposerEditorFor,
   };
 }
 
@@ -422,6 +424,88 @@ describe('Composer running send mode and first-time steer tip', () => {
 
     const stopEsc = host.querySelector('.stop-esc');
     expect(stopEsc?.textContent).toBe('ESC');
+  });
+
+  it('submits /compact via Mod+Enter and Mod+S while running without steering or leaving commands', async () => {
+    const { setDraft, submits, steers, commands } = await mountFreshComposer('en');
+    clientState.activity!.value = 'running';
+    clientState.working!.value = true;
+    await nextTick();
+
+    const input = host.querySelector('[aria-label="Message input"]')!;
+    setDraft('/compact keep decisions');
+    await nextTick();
+    pressKey(input, { key: 'Enter', metaKey: true });
+    await nextTick();
+
+    expect(commands).toHaveLength(1);
+    expect(commands[0]).toMatchObject({ cmd: '/compact keep decisions' });
+    expect(steers).toHaveLength(0);
+    expect(submits).toHaveLength(0);
+
+    setDraft('/compact');
+    await nextTick();
+    pressKey(input, { key: 's', metaKey: true });
+    await nextTick();
+
+    expect(commands).toHaveLength(2);
+    expect(commands[1]).toMatchObject({ cmd: '/compact' });
+
+    setDraft('/new');
+    await nextTick();
+    pressKey(input, { key: 'Enter', metaKey: true });
+    await nextTick();
+
+    expect(commands).toHaveLength(2);
+  });
+
+  it('submits /compact via Mod+Enter while running in queue mode', async () => {
+    storage.set('kimi-web.running-send-mode', 'queue');
+    const { setDraft, submits, steers, commands } = await mountFreshComposer('en');
+    clientState.activity!.value = 'running';
+    clientState.working!.value = true;
+    await nextTick();
+
+    const input = host.querySelector('[aria-label="Message input"]')!;
+    setDraft('/compact');
+    await nextTick();
+    pressKey(input, { key: 'Enter', metaKey: true });
+    await nextTick();
+
+    expect(commands).toHaveLength(1);
+    expect(commands[0]).toMatchObject({ cmd: '/compact' });
+    expect(steers).toHaveLength(0);
+    expect(submits).toHaveLength(0);
+  });
+
+  it('submits /compact on the first Mod+Enter even while the slash menu is open', async () => {
+    Object.defineProperty(Range.prototype, 'getClientRects', {
+      configurable: true,
+      value: () => [new DOMRect(0, 0, 10, 20)],
+    });
+    Object.defineProperty(Range.prototype, 'getBoundingClientRect', {
+      configurable: true,
+      value: () => new DOMRect(0, 0, 10, 20),
+    });
+    const { submits, steers, commands, liveComposerEditorFor } = await mountFreshComposer('en');
+    clientState.activity!.value = 'running';
+    clientState.working!.value = true;
+    await nextTick();
+
+    await vi.waitFor(() => expect(liveComposerEditorFor('sess-1')).toBeDefined());
+    liveComposerEditorFor('sess-1')!.insertTextAt(0, '/compact');
+    await nextTick();
+    expect(host.querySelector('#composer-slash-menu')).not.toBeNull();
+
+    const input = host.querySelector('[aria-label="Message input"]')!;
+    pressKey(input, { key: 'Enter', metaKey: true });
+    await nextTick();
+
+    expect(commands).toHaveLength(1);
+    expect(commands[0]).toMatchObject({ cmd: '/compact' });
+    expect(steers).toHaveLength(0);
+    expect(submits).toHaveLength(0);
+    expect(host.querySelector('#composer-slash-menu')).toBeNull();
   });
 });
 
