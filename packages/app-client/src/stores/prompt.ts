@@ -71,6 +71,7 @@ export const usePromptStore = defineStore('kimi.prompt', () => {
   function setQueue(sid: string, inputs: readonly AppQueuedInput[], canceledPromptIds: readonly string[] = []): void {
     const withdrawn = queueSnapshotWaiters.get(sid);
     queueSnapshotWaiters.delete(sid);
+    const previous = queueBySession.value[sid] ?? [];
     if (inputs.length === 0) clearQueue(sid);
     else {
       confirmedQueueBySession.set(sid, inputs);
@@ -79,14 +80,24 @@ export const usePromptStore = defineStore('kimi.prompt', () => {
     const current = optimisticMessagesBySession.value[sid];
     if (current === undefined) return;
     const listed = new Set(inputs.map((input) => input.promptId));
+    const dequeued = new Set(previous.flatMap((input) => (listed.has(input.promptId) ? [] : [input.promptId])));
     const canceled = new Set(canceledPromptIds.filter((id) => !listed.has(id)));
-    const remaining = current.filter((message) => {
+    let changed = false;
+    const remaining: AppMessage[] = [];
+    for (const message of current) {
       const promptId = message.metadata?.['kimiWeb.promptId'] as string;
-      if (listed.has(promptId)) return true;
-      if (canceled.has(promptId)) return false;
-      return withdrawn?.has(promptId) !== true;
-    });
-    if (remaining.length !== current.length) setOptimisticMessages(sid, remaining);
+      if (!listed.has(promptId) && (canceled.has(promptId) || withdrawn?.has(promptId) === true)) {
+        changed = true;
+        continue;
+      }
+      if (dequeued.has(promptId) && message.metadata?.['kimiWeb.queued'] === true && message.metadata?.['kimiWeb.dequeued'] !== true) {
+        changed = true;
+        remaining.push({ ...message, metadata: { ...message.metadata, 'kimiWeb.dequeued': true } });
+        continue;
+      }
+      remaining.push(message);
+    }
+    if (changed) setOptimisticMessages(sid, remaining);
   }
 
   function dropQueueEntry(sid: string, commandId: string): void {

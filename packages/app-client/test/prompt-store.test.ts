@@ -298,6 +298,23 @@ describe('server queue mirror', () => {
     expect(promptStore().optimisticMessagesBySession[s]).toBeUndefined();
   });
 
+  it('marks a queued optimistic bubble as dequeued only after it leaves the server queue without being canceled', () => {
+    const s = sid();
+    promptStore().setQueue(s, [queuedInput('p1')]);
+    promptStore().addOptimisticMessage(s, bubble('m2', { 'kimiWeb.promptId': 'p2', 'kimiWeb.queued': true }));
+
+    promptStore().setQueue(s, [queuedInput('p1')]);
+    expect(promptStore().optimisticMessagesBySession[s]?.[0]?.metadata?.['kimiWeb.dequeued']).toBeUndefined();
+
+    promptStore().setQueue(s, [queuedInput('p1'), queuedInput('p2')]);
+    expect(promptStore().optimisticMessagesBySession[s]?.[0]?.metadata?.['kimiWeb.dequeued']).toBeUndefined();
+
+    promptStore().setQueue(s, [queuedInput('p2')]);
+    promptStore().setQueue(s, []);
+    expect(promptStore().optimisticMessagesBySession[s]?.[0]?.metadata?.['kimiWeb.queued']).toBe(true);
+    expect(promptStore().optimisticMessagesBySession[s]?.[0]?.metadata?.['kimiWeb.dequeued']).toBe(true);
+  });
+
   it('dropQueueEntry and clearQueue remove mirrored entries', () => {
     const s = sid();
     promptStore().setQueue(s, [queuedInput('a'), queuedInput('b')]);

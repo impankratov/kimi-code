@@ -480,6 +480,41 @@ describe('conversation events in the client', () => {
     await vi.waitFor(() => expect(h.client.queued.value).toEqual([]));
   });
 
+  it('keeps a queued prompt out of the transcript from submit until it leaves the server queue to run', async () => {
+    const h = await boot();
+    const userTexts = () => h.client.turns.value.filter((turn) => turn.role === 'user').map((turn) => turn.text);
+    h.startTurn('s1', 0, 'p_first', 'first');
+    await vi.waitFor(() => expect(userTexts()).toEqual(['first']));
+
+    let acceptQueue!: () => void;
+    h.submitPrompt.mockImplementationOnce((_sid, input) => new Promise((resolve) => {
+      acceptQueue = () => resolve({ promptId: input.promptId!, userMessageId: input.promptId!, status: 'queued', acceptedAs: 'queue' });
+    }));
+    const sent = h.client.sendPrompt(h.client.createPromptEnvelope({ text: 'second' }));
+    await vi.waitFor(() => expect(h.submitPrompt).toHaveBeenCalledTimes(1));
+    expect(userTexts()).toEqual(['first']);
+    expect(h.client.queued.value).toEqual([]);
+
+    acceptQueue();
+    await expect(sent).resolves.toBe('queued');
+    expect(userTexts()).toEqual(['first']);
+
+    const queuedId = h.sentPromptId(0);
+    h.queue('s1', [{ commandId: queuedId, promptId: queuedId, kind: 'prompt', content: [{ type: 'text', text: 'second' }], createdAt: AT }]);
+    await vi.waitFor(() => expect(h.client.queued.value.map((entry) => entry.text)).toEqual(['second']));
+    expect(userTexts()).toEqual(['first']);
+
+    h.queue('s1', []);
+    expect(h.client.queued.value).toEqual([]);
+    expect(userTexts()).toEqual(['first', 'second']);
+
+    h.startTurn('s1', 1, queuedId, 'second');
+    await vi.waitFor(() => expect(h.client.turns.value[1]?.id).toBe(queuedId));
+    expect(userTexts()).toEqual(['first', 'second']);
+    h.endTurn('s1', 1);
+    await vi.waitFor(() => expect(h.client.working.value).toBe(false));
+  });
+
   it('drops the submitter optimistic bubble when another client withdraws a queued prompt mid-turn', async () => {
     const h = await boot();
     const { promptStore } = await import('../src/stores/prompt');

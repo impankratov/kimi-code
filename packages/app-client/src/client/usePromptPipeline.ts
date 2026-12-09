@@ -631,8 +631,19 @@ export function usePromptPipeline(rawState: ExtendedState, deps: PromptPipelineD
       const content = buildPromptContent(prompt);
       if (content.length === 0) return 'rejected';
 
+      const expectQueued =
+        opts?.throughWorktreeHold !== true &&
+        delivery !== 'steer' &&
+        (activity.value !== 'idle' ||
+          (submitsInFlightBySession.get(sid) ?? 0) > 1 ||
+          promptStore().isContinueTurnStarting(sid) ||
+          isMainTurnRunning?.(sid) === true ||
+          isCompacting?.(sid) === true ||
+          hasUnechoedPrompt?.(sid) === true ||
+          (promptStore().queueBySession[sid]?.length ?? 0) > 0);
       promptStore().addOptimisticMessage(sid, buildOptimisticUserMessage(sid, tempId, content, skills, {
         'kimiWeb.promptId': promptId,
+        'kimiWeb.queued': expectQueued ? true : undefined,
         ...markDelivery(delivery === 'steer'),
         ...(prompt.snapshot === undefined ? {} : { 'kimiWeb.composerSnapshot': prompt.snapshot }),
       }));
@@ -653,7 +664,10 @@ export function usePromptPipeline(rawState: ExtendedState, deps: PromptPipelineD
       if (!(await settleSessionSettings(sid))) return withdraw();
       if (opts?.followTowerMode === true) {
         delivery = deliveryForSend(sid);
-        promptStore().patchOptimisticMessage(sid, tempId, markDelivery(delivery === 'steer'));
+        promptStore().patchOptimisticMessage(sid, tempId, {
+          ...markDelivery(delivery === 'steer'),
+          ...(delivery === 'steer' ? { 'kimiWeb.queued': undefined } : {}),
+        });
       }
 
       const metadata = buildPromptMetadata(prompt);
@@ -690,9 +704,9 @@ export function usePromptPipeline(rawState: ExtendedState, deps: PromptPipelineD
         return outcome;
       }
       if (result.acceptedAs === 'steer') {
-        promptStore().patchOptimisticMessage(sid, tempId, { 'kimiWeb.steered': true, 'kimiWeb.steerPhase': 'accepted' });
+        promptStore().patchOptimisticMessage(sid, tempId, { 'kimiWeb.queued': undefined, 'kimiWeb.steered': true, 'kimiWeb.steerPhase': 'accepted' });
       } else {
-        promptStore().patchOptimisticMessage(sid, tempId, markDelivery(false));
+        promptStore().patchOptimisticMessage(sid, tempId, { 'kimiWeb.queued': undefined, ...markDelivery(false) });
       }
       outcome = 'ok';
       return outcome;

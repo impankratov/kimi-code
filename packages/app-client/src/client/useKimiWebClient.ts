@@ -1941,9 +1941,13 @@ function pendingTranscriptOptimisticMessages(sid: string): AppMessage[] {
     const promptId = promptIdOf(message);
     if (promptId === undefined) return true;
     if (latestByPromptId.get(promptId) !== index) return false;
-    if (listed.has(promptId)) return message.metadata?.['kimiWeb.steered'] === true;
+    if (listed.has(promptId) || isAwaitingServerQueue(message)) return message.metadata?.['kimiWeb.steered'] === true;
     return true;
   });
+}
+
+function isAwaitingServerQueue(message: AppMessage): boolean {
+  return message.metadata?.['kimiWeb.queued'] === true && message.metadata?.['kimiWeb.dequeued'] !== true;
 }
 
 function pruneSettledOptimisticPrompts(sid: string): void {
@@ -1956,7 +1960,7 @@ function pruneSettledOptimisticPrompts(sid: string): void {
   const remaining = current.filter((message) => {
     const promptId = promptIdOf(message);
     if (promptId === undefined) return false;
-    if (queued.has(promptId)) return true;
+    if (queued.has(promptId) || isAwaitingServerQueue(message)) return true;
     return findPromptMessage(turns, promptId) !== undefined;
   });
   if (remaining.length !== current.length) promptStore().setOptimisticMessages(sid, remaining);
