@@ -1365,6 +1365,8 @@ GET /api/v1/sessions/{session_id}/prompts response 200<code=0>.data.queued[].con
 GET /api/v1/sessions/{session_id}/prompts response 200<code=0>.data.queued[].content[]<tool_use>: shape 2a2cb87a
 GET /api/v1/sessions/{session_id}/prompts response 200<code=0>.data.queued[].content[]<video>: shape e66636c8
 GET /api/v1/sessions/{session_id}/prompts response 200<code=0>.data.queued[].created_at: any
+GET /api/v1/sessions/{session_id}/prompts response 200<code=0>.data.queued[].instruction: string optional
+GET /api/v1/sessions/{session_id}/prompts response 200<code=0>.data.queued[].kind: enum "compact"|"prompt"
 GET /api/v1/sessions/{session_id}/prompts response 200<code=0>.data.queued[].metadata: object optional
 GET /api/v1/sessions/{session_id}/prompts response 200<code=0>.data.queued[].metadata{*}: any optional
 GET /api/v1/sessions/{session_id}/prompts response 200<code=0>.data.queued[].prompt_id: string minLength=1

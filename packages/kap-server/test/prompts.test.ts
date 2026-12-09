@@ -72,6 +72,8 @@ interface PromptItemWire {
   status: 'running' | 'queued' | 'blocked' | 'failed';
   accepted_as?: 'turn' | 'steer' | 'queue';
   turn_id?: string;
+  kind?: 'prompt' | 'compact';
+  instruction?: string;
   content: unknown;
   created_at: string;
   metadata?: Record<string, unknown>;
@@ -2492,16 +2494,34 @@ describe('server-v2 /api/v1 prompts', () => {
       const reload = await call<null>('POST', `/api/v1/sessions/${id}:reload`, {});
       expect(reload.body.code).toBe(40901);
 
+      const beforeMove = await call<{ queued: PromptItemWire[] }>('GET', `/api/v1/sessions/${id}/prompts`);
+      expect(beforeMove.body.data.queued.map((item) => [item.prompt_id, item.kind])).toEqual([
+        ['p_second', 'prompt'],
+        [compactId, 'compact'],
+        [longId, 'prompt'],
+        ['p_first', 'prompt'],
+      ]);
+      expect(beforeMove.body.data.queued[1]).toMatchObject({
+        prompt_id: compactId,
+        user_message_id: compactId,
+        status: 'queued',
+        kind: 'compact',
+        instruction: 'keep decisions',
+        content: [{ type: 'text', text: '/compact keep decisions' }],
+      });
+
       const moved = await call<Record<string, never>>('POST', `/api/v1/sessions/${id}/agents/main/queue/${longId}:move`, {
         before_command_id: 'p_second',
       });
       expect(moved.body.code).toBe(0);
-      const queuedPrompts = await call<{ queued: { prompt_id: string }[] }>('GET', `/api/v1/sessions/${id}/prompts`);
-      expect(queuedPrompts.body.data.queued.map((item) => item.prompt_id)).toEqual([longId, 'p_second', 'p_first']);
+      const queuedPrompts = await call<{ queued: PromptItemWire[] }>('GET', `/api/v1/sessions/${id}/prompts`);
+      expect(queuedPrompts.body.data.queued.map((item) => item.prompt_id)).toEqual([longId, 'p_second', compactId, 'p_first']);
 
       const aborted = await call<{ aborted: boolean }>('POST', `/api/v1/sessions/${id}/agents/main/queue/${compactId}:abort`, {});
       expect(aborted.body.code).toBe(0);
       expect(aborted.body.data.aborted).toBe(true);
+      const afterAbort = await call<{ queued: PromptItemWire[] }>('GET', `/api/v1/sessions/${id}/prompts`);
+      expect(afterAbort.body.data.queued.map((item) => item.prompt_id)).toEqual([longId, 'p_second', 'p_first']);
       const abortAgain = await call<null>('POST', `/api/v1/sessions/${id}/agents/main/queue/${compactId}:abort`, {});
       expect(abortAgain.body.code).toBe(40402);
 

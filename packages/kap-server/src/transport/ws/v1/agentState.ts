@@ -23,7 +23,7 @@ import type {
   TodoItemState,
 } from '../../../protocol/ws-agent';
 import { readLegacyStatus } from '../../../services/legacyStatus/legacyStatus';
-import { projectPromptContentParts } from '../../../services/messages/messageProjection';
+import { projectCompactCommand, projectPromptContentParts } from '../../../services/messages/messageProjection';
 
 interface ProfileSnapshot {
   readonly key: string;
@@ -98,15 +98,14 @@ export function readQueueItems(handle: IAgentScopeHandle): QueuedInput[] {
   if (loop === undefined) return [];
   return loop.state.inbox.commands.flatMap((entry): QueuedInput[] => {
     if (entry.kind === 'host') {
-      const payload = entry.command.payload as { readonly instruction?: unknown } | undefined;
-      const instruction = text(typeof payload?.instruction === 'string' ? payload.instruction : undefined);
+      const compact = projectCompactCommand(entry.command);
       return [{
         command_id: entry.command.id,
         prompt_id: entry.command.id,
         kind: 'compact',
         user_message_id: entry.command.id,
-        content: [{ type: 'text', text: instruction === undefined ? '/compact' : `/compact ${instruction}` }],
-        ...(instruction === undefined ? {} : { instruction }),
+        content: compact.content,
+        ...(compact.instruction === undefined ? {} : { instruction: compact.instruction }),
         created_at: entry.command.createdAt ?? new Date().toISOString(),
       }];
     }

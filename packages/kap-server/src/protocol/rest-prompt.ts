@@ -61,9 +61,15 @@ export const promptItemSchema = z.object({
 });
 export type PromptItem = z.infer<typeof promptItemSchema>;
 
+export const queuedPromptItemSchema = promptItemSchema.extend({
+  kind: z.enum(['prompt', 'compact']),
+  instruction: z.string().optional(),
+});
+export type QueuedPromptItem = z.infer<typeof queuedPromptItemSchema>;
+
 export const promptListResponseSchema = z.object({
   active: promptItemSchema.nullable(),
-  queued: z.array(promptItemSchema),
+  queued: z.array(queuedPromptItemSchema),
 });
 export type PromptListResponse = z.infer<typeof promptListResponseSchema>;
 

@@ -3833,44 +3833,6 @@
         },
         "type": "array"
       },
-      "GetSessionsPromptsResponseOkQueuedItem": {
-        "additionalProperties": false,
-        "properties": {
-          "content": {
-            "$ref": "#/components/schemas/GetSessionsPromptsResponseOkActiveContent"
-          },
-          "created_at": {},
-          "metadata": {
-            "additionalProperties": {},
-            "type": "object"
-          },
-          "prompt_id": {
-            "minLength": 1,
-            "type": "string"
-          },
-          "status": {
-            "enum": [
-              "running",
-              "queued",
-              "blocked",
-              "failed"
-            ],
-            "type": "string"
-          },
-          "user_message_id": {
-            "minLength": 1,
-            "type": "string"
-          }
-        },
-        "required": [
-          "prompt_id",
-          "user_message_id",
-          "status",
-          "content",
-          "created_at"
-        ],
-        "type": "object"
-      },
       "GetSessionsResponseOkItems": {
         "items": {
           "anyOf": [
@@ -17549,7 +17511,7 @@
     },
     "/api/v1/sessions/{session_id}/prompts": {
       "get": {
-        "description": "List the active prompt and queued prompts for a session",
+        "description": "List the active prompt and queued commands (prompts and manual compactions) for a session",
         "operationId": "listPrompts",
         "parameters": [
           {
@@ -17621,7 +17583,53 @@
                             },
                             "queued": {
                               "items": {
-                                "$ref": "#/components/schemas/GetSessionsPromptsResponseOkQueuedItem"
+                                "additionalProperties": false,
+                                "properties": {
+                                  "content": {
+                                    "$ref": "#/components/schemas/GetSessionsPromptsResponseOkActiveContent"
+                                  },
+                                  "created_at": {},
+                                  "instruction": {
+                                    "type": "string"
+                                  },
+                                  "kind": {
+                                    "enum": [
+                                      "prompt",
+                                      "compact"
+                                    ],
+                                    "type": "string"
+                                  },
+                                  "metadata": {
+                                    "additionalProperties": {},
+                                    "type": "object"
+                                  },
+                                  "prompt_id": {
+                                    "minLength": 1,
+                                    "type": "string"
+                                  },
+                                  "status": {
+                                    "enum": [
+                                      "running",
+                                      "queued",
+                                      "blocked",
+                                      "failed"
+                                    ],
+                                    "type": "string"
+                                  },
+                                  "user_message_id": {
+                                    "minLength": 1,
+                                    "type": "string"
+                                  }
+                                },
+                                "required": [
+                                  "prompt_id",
+                                  "user_message_id",
+                                  "status",
+                                  "content",
+                                  "created_at",
+                                  "kind"
+                                ],
+                                "type": "object"
                               },
                               "type": "array"
                             }
@@ -18644,7 +18652,42 @@
                           "type": "number"
                         },
                         "data": {
-                          "$ref": "#/components/schemas/GetSessionsPromptsResponseOkQueuedItem"
+                          "additionalProperties": false,
+                          "properties": {
+                            "content": {
+                              "$ref": "#/components/schemas/GetSessionsPromptsResponseOkActiveContent"
+                            },
+                            "created_at": {},
+                            "metadata": {
+                              "additionalProperties": {},
+                              "type": "object"
+                            },
+                            "prompt_id": {
+                              "minLength": 1,
+                              "type": "string"
+                            },
+                            "status": {
+                              "enum": [
+                                "running",
+                                "queued",
+                                "blocked",
+                                "failed"
+                              ],
+                              "type": "string"
+                            },
+                            "user_message_id": {
+                              "minLength": 1,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "prompt_id",
+                            "user_message_id",
+                            "status",
+                            "content",
+                            "created_at"
+                          ],
+                          "type": "object"
                         },
                         "details": {},
                         "msg": {

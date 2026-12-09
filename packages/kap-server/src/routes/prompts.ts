@@ -41,7 +41,7 @@ import {
   type Scope,
 } from '@moonshot-ai/agent-core-v2';
 import { ErrorCode } from '../protocol/error-codes';
-import { projectPromptContentParts, projectUserContent } from '../services/messages/messageProjection';
+import { projectCompactCommand, projectPromptContentParts, projectUserContent } from '../services/messages/messageProjection';
 import {
   promptAbortResponseSchema,
   promptIdSchema,
@@ -53,8 +53,10 @@ import {
   promptSubmitResultSchema,
   queueMoveRequestSchema,
   steerSubmissionSchema,
+  type PromptItem,
   type PromptSkillActivation,
   type PromptSubmission,
+  type QueuedPromptItem,
   type QueueMoveRequest,
   type SteerSubmission,
 } from '../protocol/rest-prompt';
@@ -167,7 +169,7 @@ export function registerPromptsRoutes(app: PromptRouteHost, core: Scope, convers
         [ErrorCode.SESSION_NOT_FOUND]: {},
         [ErrorCode.WIRE_VERSION_TOO_LOW]: {},
       },
-      description: 'List the active prompt and queued prompts for a session',
+      description: 'List the active prompt and queued commands (prompts and manual compactions) for a session',
       tags: ['prompts'],
       operationId: 'listPrompts',
     },
@@ -448,19 +450,45 @@ function projectPromptList(loop: IAgentLoopService) {
     snapshot.activePromptId === undefined
       ? undefined
       : loop.promptSnapshot(snapshot.activePromptId);
+  const projectQueuedPrompt = (item: (typeof snapshot.queue)[number]): QueuedPromptItem => {
+    const { attributes: _attributes, ...coreMessage } = item;
+    return {
+      ...projectPromptSnapshot({
+        id: item.attributes?.promptId ?? '',
+        userMessageId: item.attributes?.userMessageId ?? '',
+        createdAt: item.attributes?.createdAt ?? '',
+        state: 'pending',
+        message: { ...coreMessage, origin: item.attributes?.origin as PromptOrigin | undefined },
+      }),
+      kind: 'prompt',
+    };
+  };
+  const listedPromptIds = new Set<string>();
+  const queued = loop.loop.state.inbox.commands.flatMap((entry): QueuedPromptItem[] => {
+    if (entry.kind === 'prompt') {
+      const promptId = entry.message.attributes?.promptId;
+      if (promptId !== undefined) listedPromptIds.add(promptId);
+      return [projectQueuedPrompt(entry.message)];
+    }
+    const compact = projectCompactCommand(entry.command);
+    return [{
+      prompt_id: entry.command.id,
+      user_message_id: entry.command.id,
+      status: 'queued' as const,
+      content: compact.content,
+      created_at: entry.command.createdAt ?? new Date().toISOString(),
+      kind: 'compact' as const,
+      ...(compact.instruction === undefined ? {} : { instruction: compact.instruction }),
+    }];
+  });
+  for (const item of snapshot.queue) {
+    const promptId = item.attributes?.promptId;
+    if (promptId !== undefined && listedPromptIds.has(promptId)) continue;
+    queued.push(projectQueuedPrompt(item));
+  }
   return {
     active: active === undefined ? null : projectPromptSnapshot(active),
-    queued: snapshot.queue
-      .map((item) => {
-        const { attributes: _attributes, ...coreMessage } = item;
-        return projectPromptSnapshot({
-          id: item.attributes?.promptId ?? '',
-          userMessageId: item.attributes?.userMessageId ?? '',
-          createdAt: item.attributes?.createdAt ?? '',
-          state: 'pending',
-          message: { ...coreMessage, origin: item.attributes?.origin as PromptOrigin | undefined },
-        });
-      }),
+    queued,
   };
 }
 
@@ -470,7 +498,7 @@ export function projectPromptSnapshot(prompt: {
   readonly createdAt: string;
   readonly state: PromptState;
   readonly message: ContextMessage;
-}) {
+}): PromptItem {
   const status = prompt.state === 'running' || prompt.state === 'steered'
     ? 'running'
     : prompt.state === 'blocked' || prompt.state === 'failed' ? prompt.state : 'queued';
