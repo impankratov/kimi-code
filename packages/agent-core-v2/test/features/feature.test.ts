@@ -2,41 +2,44 @@ import { beforeEach, describe, expect, it } from 'vitest';
 import { z } from 'zod';
 
 import {
-  type CollectionToken,
-  type CollectionView,
+    type CollectionToken,
+    type CollectionView,
 } from '#/_base/di/collection';
 import { ScopeUnits } from '#/_base/di/fiber';
 import { createDecorator, ScopeActivation } from '#/_base/di/instantiation';
 import { type InstantiationService } from '#/_base/di/instantiationService';
 import {
-  _clearScopedRegistryForTests,
-  getScopedServiceDescriptors,
-  registerScopedService,
-  type Scope,
+    type Scope,
 } from '#/_base/di/scope';
 import { Service } from '#/_base/di/service';
-import { createScopedTestHost } from '#/_base/di/test';
+import { createScopedTestHost, type ScopedTestServices } from '#/_base/di/test';
+import { AgentToolContribution } from '#/agent/toolRegistry/toolContribution';
 import { AgentProfileContribution } from '#/app/agentProfileCatalog/agentProfileContribution';
 import { ConfigSectionContribution } from '#/app/config/configSectionContributions';
 import { IFeatureManager } from '#/app/feature/featureManager';
 import { FeatureManagerService } from '#/app/feature/featureManagerService';
 import { LifecycleScope } from '#/app/scopes';
-import { AgentToolContribution } from '#/agent/toolRegistry/toolContribution';
 import { Feature } from '#/features/feature';
 import { IFeatureAssemblyService } from '#/features/featureAssembly';
 import { FeatureAssemblyService } from '#/features/featureAssemblyService';
 import {
-  AgentModel,
-  AgentModelContribution,
-  defineAgentModel,
-  SessionModelContribution,
-  type SessionModelDefinition,
-} from '#/state/agentModel';
-import {
-  _clearFeatureRecipesForTests,
-  registerFeature,
+    _clearFeatureRecipesForTests,
+    registerFeature,
 } from '#/features/featureRegistry';
+import {
+    AgentModel,
+    AgentModelContribution,
+    defineAgentModel,
+    SessionModelContribution,
+    type SessionModelDefinition,
+} from '#/state/agentModel';
 import type { AgentTool, ToolExecution } from '#/tool/toolContract';
+const scopedTestServices: ScopedTestServices = {
+  app: (add) => {
+    add(IFeatureManager, FeatureManagerService, ScopeActivation.OnScopeCreated, 'feature');
+    add(IFeatureAssemblyService, FeatureAssemblyService, ScopeActivation.OnScopeCreated, 'features');
+  },
+};
 
 interface IGreeter {
   readonly _serviceBrand: undefined;
@@ -80,22 +83,7 @@ function collectionViewOf<T>(scope: Scope, token: CollectionToken<T>): Collectio
 
 describe('Feature — built-in capability assembly (src/features)', () => {
   beforeEach(() => {
-    _clearScopedRegistryForTests();
     _clearFeatureRecipesForTests();
-    registerScopedService(
-      LifecycleScope.App,
-      IFeatureManager,
-      FeatureManagerService,
-      ScopeActivation.OnScopeCreated,
-      'feature',
-    );
-    registerScopedService(
-      LifecycleScope.App,
-      IFeatureAssemblyService,
-      FeatureAssemblyService,
-      ScopeActivation.OnScopeCreated,
-      'features',
-    );
   });
 
   it('assembles a registered feature and materializes its contributions per Agent scope', async () => {
@@ -115,7 +103,7 @@ describe('Feature — built-in capability assembly (src/features)', () => {
     }
     registerFeature(TestFeature);
 
-    const host = createScopedTestHost();
+    const host = createScopedTestHost([], scopedTestServices);
     const manager = host.app.accessor.get(IFeatureManager);
     expect(manager.units()).toHaveLength(1);
     expect(manager.units()[0]!.name).toBe('test-feature');
@@ -185,7 +173,7 @@ describe('Feature — built-in capability assembly (src/features)', () => {
     }
     registerFeature(DomainFeature);
 
-    const host = createScopedTestHost();
+    const host = createScopedTestHost([], scopedTestServices);
     const manager = host.app.accessor.get(IFeatureManager);
     const views = [
       collectionViewOf(host.app, SessionModelContribution),
@@ -225,7 +213,7 @@ describe('Feature — built-in capability assembly (src/features)', () => {
     }
     registerFeature(FirstFeature);
 
-    const host = createScopedTestHost();
+    const host = createScopedTestHost([], scopedTestServices);
     const manager = host.app.accessor.get(IFeatureManager);
     const agent = host.child(LifecycleScope.Agent, 'agent-1');
     const original = agent.accessor.get(IGreeter);
@@ -261,8 +249,8 @@ describe('Feature — built-in capability assembly (src/features)', () => {
     }
     registerFeature(SharedFeature);
 
-    const first = createScopedTestHost();
-    const second = createScopedTestHost();
+    const first = createScopedTestHost([], scopedTestServices);
+    const second = createScopedTestHost([], scopedTestServices);
     const firstManager = first.app.accessor.get(IFeatureManager);
     const secondManager = second.app.accessor.get(IFeatureManager);
     const firstAgent = first.child(LifecycleScope.Agent, 'agent-1');
@@ -301,7 +289,7 @@ describe('Feature — built-in capability assembly (src/features)', () => {
     }
     registerFeature(SoloFeature);
 
-    const host = createScopedTestHost();
+    const host = createScopedTestHost([], scopedTestServices);
     const agent = host.child(LifecycleScope.Agent, 'agent-1');
     expect(agent.accessor.get(IGreeter).greet()).toBe('hi');
     host.dispose();

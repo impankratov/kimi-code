@@ -1,9 +1,7 @@
 import type { IDisposable } from '#/_base/di/lifecycle';
-import { Service } from "#/_base/di/service";
-import { LifecycleScope } from '#/app/scopes';
-import { ScopeActivation, registerScopedService } from '#/_base/di/scope';
+import { Service } from '#/_base/di/service';
 import { defineState } from '#/state/state';
-import { estimateTokensForMessage } from "#/features/tokenCounting/session/tokens";
+import { estimateTokensForMessage } from '#/features/tokenCounting/session/tokens';
 import { buildCompactionSummaryText, buildContextCompactionShape, isRealUserInput } from '#/agent/contextMemory/compactionHandoff';
 import { ContextApplyCompaction } from '#/agent/contextMemory/contextEvents';
 import { contextFromHistoryEntry, historyFromContextPreservingToolNotes } from '#/agent/loop/history';
@@ -41,8 +39,8 @@ import { emptyUsage, grandTotal, inputTotal, type TokenUsage } from '@moonshot-a
 import { IEventBus } from '#/app/event/eventBus';
 import type { CompactionFailedEvent, CompactionFinishedEvent } from '#/app/telemetry/events';
 import { ITelemetryService } from '#/app/telemetry/telemetry';
-import { ErrorCodes, Error2, fromErrorPayload, isCodedError, isError2, toKimiErrorPayload, unwrapErrorCause } from "#/errors";
-import type { KimiErrorPayload } from "#/_base/errors/serialize";
+import { ErrorCodes, Error2, fromErrorPayload, isCodedError, isError2, toKimiErrorPayload, unwrapErrorCause } from '#/errors';
+import type { KimiErrorPayload } from '#/_base/errors/serialize';
 import { AgentErrorEvent } from '#/agent/mcp/mcpEvents';
 import { IEventDispatcher } from '#/state/eventDispatcher';
 import { ISessionRunGate } from '#/session/sessionActivity/sessionRunGate';
@@ -1150,11 +1148,3 @@ function compactionCancelledReason(active: ActiveCompaction | null): Error {
   error.name = 'AbortError';
   return error;
 }
-
-registerScopedService(
-  LifecycleScope.Agent,
-  IAgentFullCompactionService,
-  AgentFullCompactionService,
-  ScopeActivation.OnScopeCreated,
-  'fullCompaction',
-);

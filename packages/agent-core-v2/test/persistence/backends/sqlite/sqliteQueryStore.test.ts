@@ -4,32 +4,31 @@ import { promises as fsp } from 'node:fs';
 import os from 'node:os';
 import { DatabaseSync } from 'node:sqlite';
 
-import { join } from 'pathe';
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-
-import { LifecycleScope } from '#/app/scopes';
 import {
-  ScopeActivation,
-  _clearScopedRegistryForTests,
-  registerScopedService,
+    ScopeActivation
 } from '#/_base/di/scope';
-import { createScopedTestHost, stubPair } from '#/_base/di/test';
+import { createScopedTestHost, stubPair, type ScopedTestServices } from '#/_base/di/test';
 import { ILogService } from '#/_base/log/log';
 import { IBootstrapService } from '#/app/bootstrap/bootstrap';
 import { SESSION_COLLECTION } from '#/app/sessionIndex/sessionIndexModel';
 import {
-  drainQueryStoreDisposals,
-  SESSION_INDEX_STORE_FILE,
-  SqliteQueryStore,
+    drainQueryStoreDisposals,
+    SESSION_INDEX_STORE_FILE,
+    SqliteQueryStore,
 } from '#/persistence/backends/sqlite/sqliteQueryStore';
 import {
-  IQueryStore,
-  QueryStoreRebuiltError,
-  QueryStoreVersionMismatchError,
+    IQueryStore,
+    QueryStoreRebuiltError,
+    QueryStoreVersionMismatchError,
 } from '#/persistence/interface/queryStore';
+import { join } from 'pathe';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-import { stubBootstrap } from '../../../app/bootstrap/stubs';
 import { stubLog } from '../../../_base/log/stubs';
+import { stubBootstrap } from '../../../app/bootstrap/stubs';
+const scopedTestServices: ScopedTestServices = {
+  app: (add) => add(IQueryStore, SqliteQueryStore, ScopeActivation.OnDemand, 'storage'),
+};
 
 const DOCS = 'docs';
 
@@ -53,14 +52,6 @@ describe('SqliteQueryStore', () => {
   let disposeHost: (() => void) | undefined;
 
   beforeEach(async () => {
-    _clearScopedRegistryForTests();
-    registerScopedService(
-      LifecycleScope.App,
-      IQueryStore,
-      SqliteQueryStore,
-      ScopeActivation.OnDemand,
-      'storage',
-    );
     homeDir = await fsp.mkdtemp(join(os.tmpdir(), 'sqlite-qs-'));
   });
 
@@ -75,7 +66,7 @@ describe('SqliteQueryStore', () => {
     const host = createScopedTestHost([
       stubPair(IBootstrapService, stubBootstrap(homeDir, env)),
       stubPair(ILogService, stubLog()),
-    ]);
+    ], scopedTestServices);
     disposeHost = () => {
       host.dispose();
     };

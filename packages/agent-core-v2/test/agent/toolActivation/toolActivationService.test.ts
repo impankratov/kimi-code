@@ -8,10 +8,9 @@ import { Service } from '#/_base/di/service';
 import { LifecycleScope } from '#/app/scopes';
 import {
   ScopeActivation,
-  _clearScopedRegistryForTests,
   createAppScope,
-  registerScopedService,
   type ScopeSeed,
+  type ScopedServiceAdder,
 } from '#/_base/di/scope';
 import { createServices } from '#/_base/di/test';
 import { IEventBus } from '#/app/event/eventBus';
@@ -224,7 +223,6 @@ describe('AgentToolActivationService', () => {
     environmentData.capabilities.clear();
     environmentData.capabilities.add('fs');
     environmentData.capabilities.add('process');
-    _clearScopedRegistryForTests();
     _clearAgentToolContributionsForTests();
     delete profileData.activeToolNames;
     delete profileData.disallowedTools;
@@ -233,7 +231,6 @@ describe('AgentToolActivationService', () => {
 
   afterEach(() => {
     disposables.dispose();
-    _clearScopedRegistryForTests();
     _clearAgentToolContributionsForTests();
     for (const contribution of savedContributions) {
       registerAgentToolService(contribution.id, contribution.ctor, contribution.options);
@@ -241,12 +238,13 @@ describe('AgentToolActivationService', () => {
   });
 
   it('keeps an AgentTool unconstructed during scope creation and resolves a real instance', () => {
-    _clearScopedRegistryForTests();
     registerAgentToolService(IAlphaTool, AlphaTool, { name: 'Alpha' });
 
     const app = createAppScope();
     const session = app.createChild(LifecycleScope.Session, 'session');
-    const agent = session.createChild(LifecycleScope.Agent, 'agent');
+    const agent = session.createChild(LifecycleScope.Agent, 'agent', {
+      services: (add) => add(IAlphaTool, AlphaTool, ScopeActivation.OnDemand),
+    });
 
     expect(alphaConstructions).toBe(0);
     const tool = agent.accessor.get(IAlphaTool);
@@ -548,44 +546,19 @@ describe('AgentToolActivationService', () => {
   });
 
   describe('collection fold (scoped tree)', () => {
-    beforeEach(() => {
-      _clearScopedRegistryForTests();
-      registerScopedService(
-        LifecycleScope.App,
-        IBuiltinToolAssemblyService,
-        BuiltinToolAssemblyService,
-        ScopeActivation.OnScopeCreated,
-        'toolRegistry',
-      );
-      registerScopedService(
-        LifecycleScope.App,
-        ICollectionProbe,
-        CollectionProbe,
-        ScopeActivation.OnDemand,
-        'toolActivation',
-      );
-      registerScopedService(
-        LifecycleScope.Agent,
-        IAgentToolRegistryService,
-        AgentToolRegistryService,
-        ScopeActivation.OnScopeCreated,
-        'toolRegistry',
-      );
-      registerScopedService(
-        LifecycleScope.Agent,
-        IAgentToolActivationService,
-        AgentToolActivationService,
-        ScopeActivation.OnScopeCreated,
-        'toolActivation',
-      );
-      registerScopedService(
-        LifecycleScope.Agent,
-        IDynamicToolProvider,
-        DynamicToolProvider,
-        ScopeActivation.OnDemand,
-        'toolActivation',
-      );
-    });
+    function foldAppServices(add: ScopedServiceAdder): void {
+      add(IBuiltinToolAssemblyService, BuiltinToolAssemblyService, ScopeActivation.OnScopeCreated, 'toolRegistry');
+      add(ICollectionProbe, CollectionProbe, ScopeActivation.OnDemand, 'toolActivation');
+    }
+
+    function foldAgentServices(add: ScopedServiceAdder): void {
+      add(IAgentToolRegistryService, AgentToolRegistryService, ScopeActivation.OnScopeCreated, 'toolRegistry');
+      add(IAgentToolActivationService, AgentToolActivationService, ScopeActivation.OnScopeCreated, 'toolActivation');
+      add(IDynamicToolProvider, DynamicToolProvider, ScopeActivation.OnDemand, 'toolActivation');
+      for (const { id, ctor, options } of getAgentToolContributions()) {
+        add(id, ctor, ScopeActivation.OnDemand, options.domain ?? 'unknown');
+      }
+    }
 
     function agentSeeds(extra: ScopeSeed = []): ScopeSeed {
       return [
@@ -607,7 +580,7 @@ describe('AgentToolActivationService', () => {
     }
 
     function createScopeTree(agentExtra: ScopeSeed = []) {
-      const app = createAppScope();
+      const app = createAppScope({ services: foldAppServices });
       const session = app.createChild(LifecycleScope.Session, 'session', {
         seeds: [
           [
@@ -623,6 +596,7 @@ describe('AgentToolActivationService', () => {
         ],
       });
       const agent = session.createChild(LifecycleScope.Agent, 'agent', {
+        services: foldAgentServices,
         seeds: agentSeeds(agentExtra),
       });
       return { app, session, agent };
@@ -640,6 +614,7 @@ describe('AgentToolActivationService', () => {
       expect(registry.resolve('Beta')).toBeInstanceOf(BetaTool);
 
       const agent2 = session.createChild(LifecycleScope.Agent, 'agent-2', {
+        services: foldAgentServices,
         seeds: agentSeeds(),
       });
       await agent2.accessor.get(IAgentToolActivationService).activate();
@@ -703,6 +678,7 @@ describe('AgentToolActivationService', () => {
       });
 
       const app = createAppScope({
+        services: foldAppServices,
         seeds: [
           [
             IFlagService,
@@ -729,6 +705,7 @@ describe('AgentToolActivationService', () => {
         ],
       });
       const agent = session.createChild(LifecycleScope.Agent, 'agent', {
+        services: foldAgentServices,
         seeds: agentSeeds(),
       });
 

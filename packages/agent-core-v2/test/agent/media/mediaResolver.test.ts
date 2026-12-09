@@ -1,62 +1,63 @@
+import { slashPathOf } from '@moonshot-ai/testkit/fixtures';
 import { createHash } from 'node:crypto';
-import { mkdtemp, mkdir, readdir, rm, writeFile } from 'node:fs/promises';
+import { mkdir, mkdtemp, readdir, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { Readable } from 'node:stream';
-import { slashPathOf } from '@moonshot-ai/testkit/fixtures';
 
 import { Jimp } from 'jimp';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { DisposableStore } from '#/_base/di/lifecycle';
 import {
-  ScopeActivation,
-  _clearScopedRegistryForTests,
-  registerScopedService,
+    ScopeActivation
 } from '#/_base/di/scope';
-import { LifecycleScope } from '#/app/scopes';
-import { createScopedTestHost, createServices, stubPair } from '#/_base/di/test';
-import type { Event2 } from '#/app/event/event2';
+import { createScopedTestHost, createServices, stubPair, type ScopedTestServices } from '#/_base/di/test';
+import { Event } from '#/_base/event';
 import { IAgentBlobService } from '#/agent/blob/agentBlobService';
 import { AgentBlobServiceImpl } from '#/agent/blob/agentBlobServiceImpl';
 import { renderToolResultForModel } from '#/agent/contextMemory/toolResultRender';
+import { IAgentEnvironmentBindingService } from '#/agent/environmentBinding/environmentBinding';
 import { registerAgentMediaPolicy, registerAgentMediaTools } from '#/agent/loop/mediaPolicy';
 import { createStructureResolver } from '#/agent/loop/projectionPolicy';
 import { AgentLoopProjector } from '#/agent/loop/projector';
-import { createPolicyRegistry } from '@moonshot-ai/core/llm/policy/registry';
+import { mcpResultToExecutableOutput } from '#/agent/mcp/output';
 import { buildDaemonFileUrl } from '#/agent/media/mediaRef';
 import { IAgentMediaResolverService } from '#/agent/media/mediaResolver';
-import { mcpResultToExecutableOutput } from '#/agent/mcp/output';
-import type { ImageUploader, VideoUploader } from '#/features/providerCatalog/catalog/model/media';
-import type { Model } from '#/features/providerCatalog/catalog/model/catalog';
-import type { LlmFiles, LlmCredentialProvider, LlmRequest } from '@moonshot-ai/core/llm/request';
-import type { InitializedLlmRequester } from '@moonshot-ai/core/llm/requester';
-import { streamLlmRequest } from '@moonshot-ai/core/llm/stream';
 import { AgentMediaResolverService } from '#/agent/media/mediaResolverService';
 import { ISessionMediaStore } from '#/agent/media/sessionMediaStore';
 import { SessionMediaStoreService } from '#/agent/media/sessionMediaStoreService';
 import { IAgentScopeContext, makeAgentScopeContext } from '#/agent/scopeContext/scopeContext';
-import { IAgentEnvironmentBindingService } from '#/agent/environmentBinding/environmentBinding';
-import { LOCAL_ENVIRONMENT_ID } from '#/environment/environment';
-import { Event } from '#/_base/event';
 import { IAgentStateService } from '#/agent/state/agentState';
 import { AgentStateService } from '#/agent/state/agentStateService';
-import { IEventDispatcher } from '#/state/eventDispatcher';
-import { type GetResult, IFileService } from '#/app/file/fileService';
+import type { Event2 } from '#/app/event/event2';
+import { IFileService, type GetResult } from '#/app/file/fileService';
+import { LifecycleScope } from '#/app/scopes';
 import { ITelemetryService } from '#/app/telemetry/telemetry';
-import type { ContentPart, ImageURLPart, Message, VideoURLPart } from '@moonshot-ai/core/llm/message';
-import type { LlmOutcome, LlmRunEvent } from '@moonshot-ai/core/llm/response';
+import { LOCAL_ENVIRONMENT_ID } from '#/environment/environment';
+import type { Model } from '#/features/providerCatalog/catalog/model/catalog';
+import type { ImageUploader, VideoUploader } from '#/features/providerCatalog/catalog/model/media';
 import type { Protocol } from '#/features/providerCatalog/catalog/protocol/protocol';
 import { InMemoryStorageService } from '#/persistence/backends/memory/inMemoryStorageService';
-import { FileStorageService } from '#/persistence/backends/node-fs/fileStorageService';
 import { JsonAtomicDocumentStore } from '#/persistence/backends/node-fs/atomicDocumentStore';
+import { FileStorageService } from '#/persistence/backends/node-fs/fileStorageService';
 import { IBlobStore } from '#/persistence/interface/blobStore';
 import { makeSessionContext } from '#/session/sessionContext/sessionContext';
+import { IEventDispatcher } from '#/state/eventDispatcher';
+import type { ContentPart, ImageURLPart, Message, VideoURLPart } from '@moonshot-ai/core/llm/message';
+import { createPolicyRegistry } from '@moonshot-ai/core/llm/policy/registry';
+import type { LlmCredentialProvider, LlmFiles, LlmRequest } from '@moonshot-ai/core/llm/request';
+import type { InitializedLlmRequester } from '@moonshot-ai/core/llm/requester';
+import type { LlmOutcome, LlmRunEvent } from '@moonshot-ai/core/llm/response';
+import { streamLlmRequest } from '@moonshot-ai/core/llm/stream';
 
-import { registerStateServices } from '../../state/stubs';
-import { createStaticCredentialProvider } from '#human/credentials/credentials';
 import { ImageUploadUnsupportedError } from '#/features/providerCatalog/catalog/errors';
 import { ProviderCatalogService } from '#/features/providerCatalog/catalog/providerCatalogService';
+import { createStaticCredentialProvider } from '#human/credentials/credentials';
+import { registerStateServices } from '../../state/stubs';
+const scopedTestServices: ScopedTestServices = {
+  agent: (add) => add(IAgentMediaResolverService, AgentMediaResolverService, ScopeActivation.OnScopeCreated, 'media'),
+};
 
 const FILE_ID = 'file_abc';
 const VIDEO_BYTES = Buffer.from('tiny fake mp4 bytes');
@@ -1844,18 +1845,6 @@ describe('AgentMediaResolverService request media budget', () => {
 
 describe('AgentMediaResolverService scoped registration', () => {
   let host: ReturnType<typeof createScopedTestHost>;
-
-  beforeEach(() => {
-    _clearScopedRegistryForTests();
-    registerScopedService(
-      LifecycleScope.Agent,
-      IAgentMediaResolverService,
-      AgentMediaResolverService,
-      ScopeActivation.OnScopeCreated,
-      'media',
-    );
-  });
-
   afterEach(() => {
     host.dispose();
   });
@@ -1865,7 +1854,7 @@ describe('AgentMediaResolverService scoped registration', () => {
       stubPair(IFileService, fileService(files)),
       stubPair(IBlobStore, blobStore()),
       stubPair(ITelemetryService, telemetry),
-    ]);
+    ], scopedTestServices);
     return host.child(LifecycleScope.Agent, 'main', [
       stubPair(IAgentStateService, new AgentStateService()),
       stubPair(ISessionMediaStore, stubMediaStore()),

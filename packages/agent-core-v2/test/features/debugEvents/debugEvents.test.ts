@@ -1,12 +1,9 @@
 import { beforeEach, describe, expect, it } from 'vitest';
 
 import { ScopeActivation } from '#/_base/di/instantiation';
-import {
-  _clearScopedRegistryForTests,
-  getScopedServiceDescriptors,
-  registerScopedService,
-} from '#/_base/di/scope';
-import { createScopedTestHost } from '#/_base/di/test';
+import { collectScopedServices } from '#/_base/di/scope';
+import { createScopedTestHost, type ScopedTestServices } from '#/_base/di/test';
+import { appServices } from '#/app/composition/appServices';
 import { IFeatureManager } from '#/app/feature/featureManager';
 import { FeatureManagerService } from '#/app/feature/featureManagerService';
 import { LifecycleScope } from '#/app/scopes';
@@ -20,35 +17,27 @@ import {
 import { IDebugEventsService } from '#/features/debugEvents/debugEvents';
 import { DebugEventsFeature } from '#/features/debugEvents/debugEventsFeature';
 
+const scopedTestServices: ScopedTestServices = {
+  app: (add) => {
+    add(IFeatureManager, FeatureManagerService, ScopeActivation.OnScopeCreated, 'feature');
+    add(IFeatureAssemblyService, FeatureAssemblyService, ScopeActivation.OnScopeCreated, 'features');
+  },
+};
+
 describe('DebugEventsFeature — App-scope introspection service', () => {
   beforeEach(() => {
-    _clearScopedRegistryForTests();
     _clearFeatureRecipesForTests();
-    registerScopedService(
-      LifecycleScope.App,
-      IFeatureManager,
-      FeatureManagerService,
-      ScopeActivation.OnScopeCreated,
-      'feature',
-    );
-    registerScopedService(
-      LifecycleScope.App,
-      IFeatureAssemblyService,
-      FeatureAssemblyService,
-      ScopeActivation.OnScopeCreated,
-      'features',
-    );
     registerFeature(DebugEventsFeature);
   });
 
-  it('contributes IDebugEventsService at App scope outside the static scoped registry', async () => {
+  it('contributes IDebugEventsService at App scope outside the composition service list', async () => {
     expect(
-      getScopedServiceDescriptors(LifecycleScope.App).some(
+      collectScopedServices(LifecycleScope.App, appServices).some(
         (entry) => entry.id.toString() === 'debugEventsService',
       ),
     ).toBe(false);
 
-    const host = createScopedTestHost();
+    const host = createScopedTestHost([], scopedTestServices);
     const manager = host.app.accessor.get(IFeatureManager);
     expect(manager.units().map((unit) => unit.name)).toContain('debugEvents');
     expect(

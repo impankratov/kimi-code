@@ -1,6 +1,4 @@
 import { IFeatureManager } from '#/app/feature/featureManager';
-import { LifecycleScope } from '#/app/scopes';
-import { ScopeActivation, registerScopedService } from '#/_base/di/scope';
 import { Service } from '#/_base/di/service';
 
 import { IFeatureAssemblyService } from './featureAssembly';
@@ -16,11 +14,3 @@ export class FeatureAssemblyService extends Service implements IFeatureAssemblyS
     }
   }
 }
-
-registerScopedService(
-  LifecycleScope.App,
-  IFeatureAssemblyService,
-  FeatureAssemblyService,
-  ScopeActivation.OnScopeCreated,
-  'features',
-);

@@ -2,10 +2,8 @@ import { join } from 'pathe';
 
 import { createDecorator, type ServiceIdentifier } from '#/_base/di/instantiation';
 import { Disposable } from '#/_base/di/lifecycle';
-import { ScopeActivation, registerScopedService } from '#/_base/di/scope';
 import { AsyncEmitter, type Event, type IWaitUntil } from '#/_base/event';
 import { IBootstrapService } from '#/app/bootstrap/bootstrap';
-import { LifecycleScope } from '#/app/scopes';
 import { ErrorCodes, Error2 } from '#/errors';
 import { McpServerConfigSchema, type McpServerConfig } from '#/mcpCore/config-schema';
 import { IFileSystemStorageService } from '#/persistence/interface/storage';
@@ -215,11 +213,3 @@ function describeError(error: unknown): string {
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null && !Array.isArray(value);
 }
-
-registerScopedService(
-  LifecycleScope.App,
-  IMcpConfigStore,
-  McpConfigStore,
-  ScopeActivation.OnScopeCreated,
-  'mcpConfig',
-);

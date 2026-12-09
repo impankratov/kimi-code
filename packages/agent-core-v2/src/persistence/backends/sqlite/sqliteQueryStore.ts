@@ -6,7 +6,6 @@ import { Worker } from 'node:worker_threads';
 import { dirname, join } from 'pathe';
 
 import { Disposable, toDisposable } from '#/_base/di/lifecycle';
-import { ScopeActivation, registerScopedService } from '#/_base/di/scope';
 import { ILogService } from '#/_base/log/log';
 import { parseBooleanEnv } from '#/_base/utils/env';
 import { IBootstrapService } from '#/app/bootstrap/bootstrap';
@@ -19,7 +18,6 @@ import {
   visibilityFromMask,
   visibilityMask,
 } from '#/app/clientKind/clientKind';
-import { LifecycleScope } from '#/app/scopes';
 import {
   SESSION_COLLECTION,
   SESSION_INDEX_SCHEMA_VERSION,
@@ -1584,11 +1582,3 @@ class SqliteQuery<T> implements IQuery<T> {
     });
   }
 }
-
-registerScopedService(
-  LifecycleScope.App,
-  IQueryStore,
-  SqliteQueryStore,
-  ScopeActivation.OnScopeCreated,
-  'storage',
-);

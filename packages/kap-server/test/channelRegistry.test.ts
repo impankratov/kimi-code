@@ -1,4 +1,5 @@
 import {
+  appServices,
   createDecorator,
   Feature,
   IFeatureManager,
@@ -25,8 +26,8 @@ describe('channelRegistry', () => {
         this.contributeService(LifecycleScope.Agent, id, TestService);
       }
     }
-    const first = createAppScope();
-    const second = createAppScope();
+    const first = createAppScope({ services: appServices });
+    const second = createAppScope({ services: appServices });
     const firstManager = first.accessor.get(IFeatureManager);
     const secondManager = second.accessor.get(IFeatureManager);
     firstManager.provideUnit(TestFeature);

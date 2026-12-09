@@ -1,49 +1,36 @@
 import { beforeEach, describe, expect, it } from 'vitest';
 
 import { ScopeActivation } from '#/_base/di/instantiation';
-import {
-  _clearScopedRegistryForTests,
-  registerScopedService,
-} from '#/_base/di/scope';
-import { createScopedTestHost, stubPair } from '#/_base/di/test';
+import { createScopedTestHost, stubPair, type ScopedTestServices } from '#/_base/di/test';
 import { IBootstrapService } from '#/app/bootstrap/bootstrap';
 import { IFeatureManager } from '#/app/feature/featureManager';
 import { FeatureManagerService } from '#/app/feature/featureManagerService';
 import { LifecycleScope } from '#/app/scopes';
-import { SessionInitFeature } from '#/features/sessionInit/sessionInitFeature';
-import { ISessionInitService } from '#/features/sessionInit/sessionInit';
 import { IFeatureAssemblyService } from '#/features/featureAssembly';
 import { FeatureAssemblyService } from '#/features/featureAssemblyService';
 import {
-  _clearFeatureRecipesForTests,
-  registerFeature,
+    _clearFeatureRecipesForTests,
+    registerFeature,
 } from '#/features/featureRegistry';
+import { ISessionInitService } from '#/features/sessionInit/sessionInit';
+import { SessionInitFeature } from '#/features/sessionInit/sessionInitFeature';
 import { IAgentLifecycleService } from '#/session/agentLifecycle/agentLifecycle';
 import { ISessionSubagentService } from '#/session/subagent/subagent';
+const scopedTestServices: ScopedTestServices = {
+  app: (add) => {
+    add(IFeatureManager, FeatureManagerService, ScopeActivation.OnScopeCreated, 'feature');
+    add(IFeatureAssemblyService, FeatureAssemblyService, ScopeActivation.OnScopeCreated, 'features');
+  },
+};
 
 describe('SessionInitFeature', () => {
   beforeEach(() => {
-    _clearScopedRegistryForTests();
     _clearFeatureRecipesForTests();
-    registerScopedService(
-      LifecycleScope.App,
-      IFeatureManager,
-      FeatureManagerService,
-      ScopeActivation.OnScopeCreated,
-      'feature',
-    );
-    registerScopedService(
-      LifecycleScope.App,
-      IFeatureAssemblyService,
-      FeatureAssemblyService,
-      ScopeActivation.OnScopeCreated,
-      'features',
-    );
     registerFeature(SessionInitFeature);
   });
 
   it('withdraws and restores the Session service with the Feature', async () => {
-    const host = createScopedTestHost();
+    const host = createScopedTestHost([], scopedTestServices);
     const session = host.child(LifecycleScope.Session, 'session-1', [
       stubPair(IAgentLifecycleService, {} as IAgentLifecycleService),
       stubPair(ISessionSubagentService, {} as ISessionSubagentService),

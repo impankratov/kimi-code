@@ -5,6 +5,7 @@
 ## 结构
 
 - 引擎是 DI × Scope 架构。`LifecycleScope` 有三个层级：`App`、`Session`、`Agent`（`src/app/scopes.ts`）。
+- 各作用域的服务清单集中在组合根 `src/app/composition/`，由 `bootstrap()` 安装到根容器并沿作用域树继承；不要在业务模块顶层做服务注册副作用。
 - L3 单元层提供 `Service` 和 `Fiber` 单元、集合贡献点，以及 `src/features/` 里的 Feature 接缝。
 - `ProjectInstance` 和 `Program` 图在运行时通过 `IProjectInstanceManager` 实例化；App 作用域的 `ISessionManager` 通过 `Program` 为每个项目创建会话控制器。
 

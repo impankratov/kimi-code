@@ -7,8 +7,6 @@ import type {
   ServiceClassRecipe,
   ServiceRecipe,
 } from '#/_base/di/fiber';
-import { LifecycleScope } from '#/app/scopes';
-import { ScopeActivation, registerScopedService } from '#/_base/di/scope';
 import { isServiceIdentifier, type ServiceIdentifier } from '#/_base/di/instantiation';
 import { Service } from '#/_base/di/service';
 import {
@@ -103,11 +101,3 @@ export class FeatureManagerService extends Service implements IFeatureManager {
     return this._contributedServices.items;
   }
 }
-
-registerScopedService(
-  LifecycleScope.App,
-  IFeatureManager,
-  FeatureManagerService,
-  ScopeActivation.OnScopeCreated,
-  'feature',
-);

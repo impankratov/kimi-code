@@ -1,11 +1,10 @@
 import {
-  Disposable,
-  getScopedServiceDescriptors,
-  IFeatureManager,
-  LifecycleScope,
+    collectScopedServices,
+    defaultScopedServices,
+    Disposable,
+    IFeatureManager,
+    LifecycleScope, Scope, type ScopedEntry, type ServiceIdentifier
 } from '@moonshot-ai/agent-core-v2';
-
-import type { Scope, ScopedEntry, ServiceIdentifier } from '@moonshot-ai/agent-core-v2';
 
 export interface ChannelMethodDescriptor {
   readonly name: string;
@@ -27,20 +26,22 @@ const SCOPE_NAME: Record<string, ChannelDescriptor['scope']> = {
   [LifecycleScope.Agent]: 'agent',
 };
 
+let scopedEntries: readonly ScopedEntry[] | undefined;
 let serviceNameIndex: Map<string, ServiceIdentifier<unknown>> | undefined;
+
+function defaultScopedEntries(): readonly ScopedEntry[] {
+  scopedEntries ??= [LifecycleScope.App, LifecycleScope.Session, LifecycleScope.Agent].flatMap(
+    (scope) => collectScopedServices(scope, defaultScopedServices[scope]),
+  );
+  return scopedEntries;
+}
 
 function scopedServiceNameIndex(): Map<string, ServiceIdentifier<unknown>> {
   serviceNameIndex ??= (() => {
     const map = new Map<string, ServiceIdentifier<unknown>>();
-    for (const scope of [
-      LifecycleScope.App,
-      LifecycleScope.Session,
-      LifecycleScope.Agent,
-    ]) {
-      for (const entry of getScopedServiceDescriptors(scope)) {
-        const name = entry.id.toString();
-        if (!map.has(name)) map.set(name, entry.id);
-      }
+    for (const entry of defaultScopedEntries()) {
+      const name = entry.id.toString();
+      if (!map.has(name)) map.set(name, entry.id);
     }
     return map;
   })();
@@ -105,11 +106,9 @@ function describeMethods(
 
 export function describeAllChannels(): readonly ChannelDescriptor[] {
   const byName = new Map<string, ScopedEntry>();
-  for (const scope of [LifecycleScope.App, LifecycleScope.Session, LifecycleScope.Agent]) {
-    for (const entry of getScopedServiceDescriptors(scope)) {
-      const name = entry.id.toString();
-      if (!byName.has(name)) byName.set(name, entry);
-    }
+  for (const entry of defaultScopedEntries()) {
+    const name = entry.id.toString();
+    if (!byName.has(name)) byName.set(name, entry);
   }
   return [...byName.entries()]
     .map(([name, entry]) => ({
