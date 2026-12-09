@@ -2430,6 +2430,49 @@ describe('server-v2 /api/v1 prompts', () => {
     expect(toolPolicy?.isToolActive('Read')).toBe(true);
   });
 
+  it('keeps the deprecated POST prompts route backward compatible', async () => {
+    const id = await createSession(home as string);
+    await createMainAgent(id);
+    await setSessionModel(id, 'stub');
+    const loop = getLiveSessionById(server!.core.accessor, id)!
+      .accessor.get(IAgentLifecycleService)
+      .handleOf('main')!
+      .accessor.get(IAgentLoopService);
+
+    try {
+      const withoutId = await call<PromptItemWire>('POST', `/api/v1/sessions/${id}/prompts`, {
+        content: [{ type: 'text', text: 'legacy without id' }],
+      });
+      expect(withoutId.body.code).toBe(0);
+      expect(withoutId.body.data.prompt_id).toEqual(expect.any(String));
+      expect(withoutId.body.data.user_message_id).toBe(withoutId.body.data.prompt_id);
+      expect(withoutId.body.data).not.toHaveProperty('accepted_as');
+      expect(withoutId.body.data).not.toHaveProperty('turn_id');
+
+      const withIdBody = {
+        prompt_id: 'legacy.id~1',
+        content: [{ type: 'text', text: 'legacy with id' }],
+      };
+      const first = await call<PromptItemWire>('POST', `/api/v1/sessions/${id}/prompts`, withIdBody);
+      expect(first.body.code).toBe(0);
+      expect(first.body.data.prompt_id).toBe('legacy.id~1');
+      expect(first.body.data).not.toHaveProperty('accepted_as');
+
+      const replay = await call<PromptItemWire>('POST', `/api/v1/sessions/${id}/prompts`, withIdBody);
+      expect(replay.body.code).toBe(0);
+      expect(replay.body.data).toEqual(first.body.data);
+
+      const conflict = await call<null>('POST', `/api/v1/sessions/${id}/prompts`, {
+        ...withIdBody,
+        content: [{ type: 'text', text: 'different body' }],
+      });
+      expect(conflict.body.code).toBe(40927);
+    } finally {
+      loop.cancel();
+      await loop.settled();
+    }
+  });
+
   it('serves the unified prompt and compact queue over PUT and queue actions', async () => {
     const id = await createSession(home as string);
     await createMainAgent(id);
@@ -2439,10 +2482,6 @@ describe('server-v2 /api/v1 prompts', () => {
       .handleOf('main')!
       .accessor.get(IAgentLoopService);
 
-    const legacy = await call<null>('POST', `/api/v1/sessions/${id}/prompts`, {
-      content: [{ type: 'text', text: 'legacy' }],
-    });
-    expect(legacy.body.code).toBe(40001);
     const badId = await call<null>('PUT', `/api/v1/sessions/${id}/prompts/bad.id`, {
       content: [{ type: 'text', text: 'bad' }],
     });

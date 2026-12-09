@@ -42,6 +42,12 @@ export const promptSubmissionSchema = z.object({
 });
 export type PromptSubmission = z.infer<typeof promptSubmissionSchema>;
 
+export const legacyPromptSubmissionSchema = z.object({
+  ...promptSubmissionFields,
+  prompt_id: z.string().min(1).optional(),
+});
+export type LegacyPromptSubmission = z.infer<typeof legacyPromptSubmissionSchema>;
+
 export const steerSubmissionSchema = z.object({
   ...promptSubmissionFields,
   prompt_id: z.string().min(1).optional(),

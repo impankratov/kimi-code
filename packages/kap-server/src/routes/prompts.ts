@@ -43,6 +43,7 @@ import {
 import { ErrorCode } from '../protocol/error-codes';
 import { projectCompactCommand, projectPromptContentParts, projectUserContent } from '../services/messages/messageProjection';
 import {
+  legacyPromptSubmissionSchema,
   promptAbortResponseSchema,
   promptIdSchema,
   promptItemSchema,
@@ -192,7 +193,13 @@ export function registerPromptsRoutes(app: PromptRouteHost, core: Scope, convers
     promptId: string | undefined,
     body: PromptSubmission | SteerSubmission,
     directSteer: boolean,
+    legacy = false,
   ): Promise<void> => {
+    const toData = (response: unknown): unknown => {
+      if (!legacy) return response;
+      const { accepted_as: _acceptedAs, turn_id: _turnId, ...item } = response as Record<string, unknown>;
+      return item;
+    };
     let attempt: PromptAttempt;
     try {
       attempt = beginPromptAttempt(session_id, promptId, {
@@ -200,7 +207,7 @@ export function registerPromptsRoutes(app: PromptRouteHost, core: Scope, convers
         body,
       }, { stoppableBeforeHandOff: !directSteer });
       if (attempt.earlier !== undefined) {
-        reply.send(okEnvelope(await attempt.earlier, req.id));
+        reply.send(okEnvelope(toData(await attempt.earlier), req.id));
         return;
       }
     } catch (error) {
@@ -217,7 +224,7 @@ export function registerPromptsRoutes(app: PromptRouteHost, core: Scope, convers
         ? await runPromptSubmission(core, session_id, body as PromptSubmission, attempt.id, directSteer, attempt, clientKind, conversations)
         : { ...held, accepted_as: 'queue' as const };
       attempt.succeed(response);
-      reply.send(okEnvelope(response, req.id));
+      reply.send(okEnvelope(toData(response), req.id));
     } catch (error) {
       attempt.fail(error);
       sendMappedError(reply, req, error);
@@ -245,13 +252,32 @@ export function registerPromptsRoutes(app: PromptRouteHost, core: Scope, convers
       errors: { ...promptSubmissionErrors, [ErrorCode.WORKTREE_STATE_INVALID]: {} },
       description: 'Submit a prompt to a session',
       tags: ['prompts'],
-      operationId: 'submitPrompt',
+      operationId: 'putPrompt',
     },
     async (req, reply) => {
       await runSubmit(req, reply, req.params.session_id, req.params.prompt_id, req.body, false);
     },
   );
   app.put(submitRoute.path, submitRoute.options, submitRoute.handler as Parameters<PromptRouteHost['put']>[2]);
+
+  const legacySubmitRoute = defineRoute(
+    {
+      method: 'POST',
+      path: '/sessions/{session_id}/prompts',
+      body: legacyPromptSubmissionSchema,
+      params: sessionIdParamSchema,
+      success: { data: promptItemSchema },
+      errors: { ...promptSubmissionErrors, [ErrorCode.WORKTREE_STATE_INVALID]: {} },
+      deprecated: true,
+      description: 'Submit a prompt to a session (deprecated: use PUT /sessions/{session_id}/prompts/{prompt_id} instead)',
+      tags: ['prompts'],
+      operationId: 'submitPrompt',
+    },
+    async (req, reply) => {
+      await runSubmit(req, reply, req.params.session_id, req.body.prompt_id, req.body, false, true);
+    },
+  );
+  app.post(legacySubmitRoute.path, legacySubmitRoute.options, legacySubmitRoute.handler as Parameters<PromptRouteHost['post']>[2]);
 
   const directSteerRoute = defineRoute(
     {

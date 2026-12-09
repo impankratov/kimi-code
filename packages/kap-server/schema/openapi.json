@@ -5485,6 +5485,147 @@
           }
         ]
       },
+      "PostSessionsPromptsRequest": {
+        "properties": {
+          "agent_id": {
+            "minLength": 1,
+            "type": "string"
+          },
+          "content": {
+            "$ref": "#/components/schemas/PutSessionsPromptsRequestContent"
+          },
+          "disabled_tools": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "goal_control": {
+            "deprecated": true,
+            "enum": [
+              "pause",
+              "resume",
+              "cancel"
+            ],
+            "type": "string"
+          },
+          "goal_objective": {
+            "deprecated": true,
+            "type": "string"
+          },
+          "metadata": {
+            "additionalProperties": {},
+            "propertyNames": {
+              "type": "string"
+            },
+            "type": "object"
+          },
+          "model": {
+            "deprecated": true,
+            "minLength": 1,
+            "type": "string"
+          },
+          "permission_mode": {
+            "deprecated": true,
+            "enum": [
+              "manual",
+              "yolo",
+              "auto"
+            ],
+            "type": "string"
+          },
+          "plan_mode": {
+            "deprecated": true,
+            "type": "boolean"
+          },
+          "profile": {
+            "not": {}
+          },
+          "prompt_id": {
+            "minLength": 1,
+            "type": "string"
+          },
+          "skills": {
+            "$ref": "#/components/schemas/PutSessionsPromptsRequestSkills"
+          },
+          "swarm_mode": {
+            "deprecated": true,
+            "type": "boolean"
+          },
+          "thinking": {
+            "deprecated": true,
+            "minLength": 1,
+            "type": "string"
+          }
+        },
+        "required": [
+          "content"
+        ],
+        "type": "object"
+      },
+      "PostSessionsPromptsResponseOk": {
+        "additionalProperties": false,
+        "properties": {
+          "code": {
+            "enum": [
+              0
+            ],
+            "type": "number"
+          },
+          "data": {
+            "additionalProperties": false,
+            "properties": {
+              "content": {
+                "$ref": "#/components/schemas/GetSessionsPromptsResponseOkActiveContent"
+              },
+              "created_at": {},
+              "metadata": {
+                "additionalProperties": {},
+                "type": "object"
+              },
+              "prompt_id": {
+                "minLength": 1,
+                "type": "string"
+              },
+              "status": {
+                "enum": [
+                  "running",
+                  "queued",
+                  "blocked",
+                  "failed"
+                ],
+                "type": "string"
+              },
+              "user_message_id": {
+                "minLength": 1,
+                "type": "string"
+              }
+            },
+            "required": [
+              "prompt_id",
+              "user_message_id",
+              "status",
+              "content",
+              "created_at"
+            ],
+            "type": "object"
+          },
+          "details": {},
+          "msg": {
+            "type": "string"
+          },
+          "request_id": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "code",
+          "msg",
+          "data",
+          "request_id"
+        ],
+        "type": "object"
+      },
       "PostSessionsRequestMetadata": {
         "additionalProperties": {},
         "properties": {
@@ -17672,12 +17813,96 @@
         "tags": [
           "prompts"
         ]
+      },
+      "post": {
+        "deprecated": true,
+        "description": "Submit a prompt to a session (deprecated: use PUT /sessions/{session_id}/prompts/{prompt_id} instead)",
+        "operationId": "submitPrompt",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "session_id",
+            "required": true,
+            "schema": {
+              "minLength": 1,
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PostSessionsPromptsRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "oneOf": [
+                    {
+                      "$ref": "#/components/schemas/PostSessionsPromptsResponseOk"
+                    },
+                    {
+                      "$ref": "#/components/schemas/ErrorValidationFailedWithDetails"
+                    },
+                    {
+                      "$ref": "#/components/schemas/ErrorAuthModelNotResolved"
+                    },
+                    {
+                      "$ref": "#/components/schemas/ErrorSessionNotFound"
+                    },
+                    {
+                      "$ref": "#/components/schemas/ErrorFileNotFound"
+                    },
+                    {
+                      "$ref": "#/components/schemas/ErrorSkillNotFound"
+                    },
+                    {
+                      "$ref": "#/components/schemas/ErrorEnvironmentNotFound"
+                    },
+                    {
+                      "$ref": "#/components/schemas/ErrorSkillNotActivatable"
+                    },
+                    {
+                      "$ref": "#/components/schemas/ErrorEnvironmentUnavailable"
+                    },
+                    {
+                      "$ref": "#/components/schemas/ErrorPromptIdConflict"
+                    },
+                    {
+                      "$ref": "#/components/schemas/ErrorWireVersionTooLow"
+                    },
+                    {
+                      "$ref": "#/components/schemas/ErrorSessionOccupied"
+                    },
+                    {
+                      "$ref": "#/components/schemas/ErrorSessionStale"
+                    },
+                    {
+                      "$ref": "#/components/schemas/ErrorWorktreeStateInvalid"
+                    }
+                  ]
+                }
+              }
+            },
+            "description": "Default Response"
+          }
+        },
+        "tags": [
+          "prompts"
+        ]
       }
     },
     "/api/v1/sessions/{session_id}/prompts/{prompt_id}": {
       "put": {
         "description": "Submit a prompt to a session",
-        "operationId": "submitPrompt",
+        "operationId": "putPrompt",
         "parameters": [
           {
             "in": "path",
@@ -18555,82 +18780,7 @@
           "content": {
             "application/json": {
               "schema": {
-                "properties": {
-                  "agent_id": {
-                    "minLength": 1,
-                    "type": "string"
-                  },
-                  "content": {
-                    "$ref": "#/components/schemas/PutSessionsPromptsRequestContent"
-                  },
-                  "disabled_tools": {
-                    "items": {
-                      "type": "string"
-                    },
-                    "type": "array"
-                  },
-                  "goal_control": {
-                    "deprecated": true,
-                    "enum": [
-                      "pause",
-                      "resume",
-                      "cancel"
-                    ],
-                    "type": "string"
-                  },
-                  "goal_objective": {
-                    "deprecated": true,
-                    "type": "string"
-                  },
-                  "metadata": {
-                    "additionalProperties": {},
-                    "propertyNames": {
-                      "type": "string"
-                    },
-                    "type": "object"
-                  },
-                  "model": {
-                    "deprecated": true,
-                    "minLength": 1,
-                    "type": "string"
-                  },
-                  "permission_mode": {
-                    "deprecated": true,
-                    "enum": [
-                      "manual",
-                      "yolo",
-                      "auto"
-                    ],
-                    "type": "string"
-                  },
-                  "plan_mode": {
-                    "deprecated": true,
-                    "type": "boolean"
-                  },
-                  "profile": {
-                    "not": {}
-                  },
-                  "prompt_id": {
-                    "minLength": 1,
-                    "type": "string"
-                  },
-                  "skills": {
-                    "$ref": "#/components/schemas/PutSessionsPromptsRequestSkills"
-                  },
-                  "swarm_mode": {
-                    "deprecated": true,
-                    "type": "boolean"
-                  },
-                  "thinking": {
-                    "deprecated": true,
-                    "minLength": 1,
-                    "type": "string"
-                  }
-                },
-                "required": [
-                  "content"
-                ],
-                "type": "object"
+                "$ref": "#/components/schemas/PostSessionsPromptsRequest"
               }
             }
           },
@@ -18643,67 +18793,7 @@
                 "schema": {
                   "oneOf": [
                     {
-                      "additionalProperties": false,
-                      "properties": {
-                        "code": {
-                          "enum": [
-                            0
-                          ],
-                          "type": "number"
-                        },
-                        "data": {
-                          "additionalProperties": false,
-                          "properties": {
-                            "content": {
-                              "$ref": "#/components/schemas/GetSessionsPromptsResponseOkActiveContent"
-                            },
-                            "created_at": {},
-                            "metadata": {
-                              "additionalProperties": {},
-                              "type": "object"
-                            },
-                            "prompt_id": {
-                              "minLength": 1,
-                              "type": "string"
-                            },
-                            "status": {
-                              "enum": [
-                                "running",
-                                "queued",
-                                "blocked",
-                                "failed"
-                              ],
-                              "type": "string"
-                            },
-                            "user_message_id": {
-                              "minLength": 1,
-                              "type": "string"
-                            }
-                          },
-                          "required": [
-                            "prompt_id",
-                            "user_message_id",
-                            "status",
-                            "content",
-                            "created_at"
-                          ],
-                          "type": "object"
-                        },
-                        "details": {},
-                        "msg": {
-                          "type": "string"
-                        },
-                        "request_id": {
-                          "type": "string"
-                        }
-                      },
-                      "required": [
-                        "code",
-                        "msg",
-                        "data",
-                        "request_id"
-                      ],
-                      "type": "object"
+                      "$ref": "#/components/schemas/PostSessionsPromptsResponseOk"
                     },
                     {
                       "$ref": "#/components/schemas/ErrorValidationFailedWithDetails"

@@ -139,6 +139,14 @@ describe('server-v2 OpenAPI', () => {
     expect(errorData('fork', 40911)).toMatchObject({ enum: [null] });
   });
 
+  it('marks the legacy POST prompts route as deprecated in favor of PUT', async () => {
+    const doc = await fetchOpenApi();
+    const legacyOp = operation(doc, '/api/v1/sessions/{session_id}/prompts', 'post');
+    expect(legacyOp['deprecated']).toBe(true);
+    expect(legacyOp['operationId']).toBe('submitPrompt');
+    expect(operation(doc, '/api/v1/sessions/{session_id}/prompts/{prompt_id}', 'put')['operationId']).toBe('putPrompt');
+  });
+
   it('describes the file upload as multipart/form-data', async () => {
     const doc = await fetchOpenApi();
     const uploadOp = operation(doc, '/api/v1/files', 'post');

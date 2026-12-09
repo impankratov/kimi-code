@@ -105,6 +105,7 @@ export interface DefineRouteOptions<
   operationId?: string;
   consumes?: string[];
   hide?: boolean;
+  deprecated?: boolean;
 }
 
 export interface RouteDefinition<
@@ -229,6 +230,9 @@ export function defineRoute<
   }
   if (options.hide === true) {
     schema['hide'] = true;
+  }
+  if (options.deprecated === true) {
+    schema['deprecated'] = true;
   }
 
   return {
