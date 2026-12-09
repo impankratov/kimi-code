@@ -1897,6 +1897,25 @@ function passSubmitGate(): boolean {
   return true;
 }
 
+function dispatchBuiltinCommand(
+  decision: Extract<SubmitDecision, { kind: 'builtin-command' }>,
+  snapshot: ComposerDocumentSnapshot | undefined,
+  restoreEntries: AttachmentEntry[],
+): void {
+  const departurePills = decision.leave
+    ? parseAttachmentLinks(editor?.getText() ?? '').map((match) => match.attrs)
+    : [];
+  resetAfterDispatch(preserveDispatchPolicy);
+  if (decision.leave) {
+    persistPillsForDeparture(restoreEntries, departurePills);
+    emit('command', { cmd: decision.cmd, attachments: [], restoreText: decision.restoreText, restoreEntries, snapshot });
+    return;
+  }
+  const restorePills = preserveAttachmentPills();
+  restorePills();
+  emit('command', { cmd: decision.cmd, attachments: [], restoreText: decision.restoreText, restoreEntries, snapshot, editText: decision.editText });
+}
+
 function handleRunningSend(delivery: 'steer' | 'queue'): void {
   if (sending.value) return;
   const decision = currentSubmitDecision();
@@ -1916,7 +1935,7 @@ function handleRunningSend(delivery: 'steer' | 'queue'): void {
   historyEntrySnapshot = null;
   if (props.deferSubmitReset !== true || decision.kind === 'prompt-command') clearAfterDispatch();
   if (decision.kind === 'builtin-command') {
-    emit('command', { cmd: decision.cmd, attachments: [], restoreText: decision.restoreText, restoreEntries, snapshot, editText: decision.editText });
+    dispatchBuiltinCommand(decision, snapshot, restoreEntries);
     return;
   }
   if (decision.kind === 'prompt-command') {
@@ -2006,18 +2025,7 @@ function handleSubmit(): void {
     }
 
     case 'builtin-command': {
-      const departurePills = decision.leave
-        ? parseAttachmentLinks(editor?.getText() ?? '').map((match) => match.attrs)
-        : [];
-      resetAfterDispatch(preserveDispatchPolicy);
-      if (decision.leave) {
-        persistPillsForDeparture(restoreEntries, departurePills);
-        emit('command', { cmd: decision.cmd, attachments: [], restoreText: decision.restoreText, restoreEntries, snapshot });
-        return;
-      }
-      const restorePills = preserveAttachmentPills();
-      restorePills();
-      emit('command', { cmd: decision.cmd, attachments: [], restoreText: decision.restoreText, restoreEntries, snapshot, editText: decision.editText });
+      dispatchBuiltinCommand(decision, snapshot, restoreEntries);
       return;
     }
 

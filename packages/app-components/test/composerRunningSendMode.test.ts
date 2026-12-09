@@ -115,7 +115,7 @@ afterEach(() => {
   vi.resetModules();
 });
 
-async function mountFreshComposer(locale: 'zh' | 'en' = 'zh') {
+async function mountFreshComposer(locale: 'zh' | 'en' = 'zh', componentProps: Record<string, unknown> = {}) {
   const { initClientApi } = await import('@moonshot-ai/app-client/client');
   initClientApi(createFakeKimiWebApi());
   const [{ default: Composer }, { useAppDialogs, useRunningSendMode }, { liveComposerEditorFor }] = await Promise.all([
@@ -140,6 +140,7 @@ async function mountFreshComposer(locale: 'zh' | 'en' = 'zh') {
         onSubmit: (payload: Record<string, unknown>) => submits.push(payload),
         onSteer: (payload: Record<string, unknown>) => steers.push(payload),
         onCommand: (payload: Record<string, unknown>) => commands.push(payload),
+        ...componentProps,
       });
     },
   });
@@ -506,6 +507,23 @@ describe('Composer running send mode and first-time steer tip', () => {
     expect(steers).toHaveLength(0);
     expect(submits).toHaveLength(0);
     expect(host.querySelector('#composer-slash-menu')).toBeNull();
+  });
+
+  it('clears the /compact draft after queueing it while running with deferSubmitReset', async () => {
+    const { setDraft, commands, liveComposerEditorFor } = await mountFreshComposer('en', { deferSubmitReset: true });
+    clientState.activity!.value = 'running';
+    clientState.working!.value = true;
+    await nextTick();
+
+    const input = host.querySelector('[aria-label="Message input"]')!;
+    setDraft('/compact');
+    await nextTick();
+    pressKey(input, { key: 'Enter', metaKey: true });
+    await nextTick();
+
+    expect(commands).toHaveLength(1);
+    expect(commands[0]).toMatchObject({ cmd: '/compact' });
+    expect(liveComposerEditorFor('sess-1')?.getText()).toBe('');
   });
 });
 
