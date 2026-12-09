@@ -1598,8 +1598,8 @@ export function connectEventsIfNeeded(): void {
       onAgentTodos: (sessionId, agentId, todos) => {
         agentStatesStore().setTodos(sessionId, agentId, todos);
       },
-      onAgentQueue: (sessionId, agentId, inputs) => {
-        if (agentId === MAIN_AGENT_ID) promptStore().setQueue(sessionId, inputs);
+      onAgentQueue: (sessionId, agentId, inputs, canceledPromptIds) => {
+        if (agentId === MAIN_AGENT_ID) promptStore().setQueue(sessionId, inputs, canceledPromptIds);
       },
       onTaskOutput: taskOutputStream.receive,
       onTaskOutputFailed: taskOutputStream.fail,

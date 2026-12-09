@@ -250,7 +250,7 @@ export const queueEventOperation = {
   kind: 'event',
   messageSchema: queueEventMessageSchema,
   description:
-    'Waiting command queue (prompts and manual compactions) of one subscribed agent, sent when a connection starts receiving that agent and on every change; it replaces the client list.',
+    'Waiting command queue (prompts and manual compactions) of one subscribed agent, sent when a connection starts receiving that agent and on every change; it replaces the client list. Live updates also carry canceled_prompt_ids for commands withdrawn since the previous frame (distinct from commands that left the queue to start a turn).',
 } as const satisfies WsOperationDefinition;
 
 export const conversationEventOperations = [

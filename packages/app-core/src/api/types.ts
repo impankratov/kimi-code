@@ -910,7 +910,7 @@ export interface KimiEventHandlers {
   onAgentUsage?(sessionId: string, agentId: string, usage: AppAgentUsage): void;
   onAgentGoal?(sessionId: string, agentId: string, goal: AppGoal | null): void;
   onAgentTodos?(sessionId: string, agentId: string, todos: readonly AppTodoItem[]): void;
-  onAgentQueue?(sessionId: string, agentId: string, inputs: readonly AppQueuedInput[]): void;
+  onAgentQueue?(sessionId: string, agentId: string, inputs: readonly AppQueuedInput[], canceledPromptIds?: readonly string[]): void;
   onTaskOutput?(sessionId: string, agentId: string, taskId: string, offset: number, text: string): void;
   onTaskOutputFailed?(sessionId: string, agentId: string, taskId: string): void;
 }

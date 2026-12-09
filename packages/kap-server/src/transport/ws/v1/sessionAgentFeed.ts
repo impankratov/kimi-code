@@ -130,6 +130,7 @@ class AgentWatch implements IDisposable {
   private lastGoal?: string;
   private lastTodo?: string;
   private lastQueue?: string;
+  private readonly canceledPromptIds = new Set<string>();
   private lastContext?: string;
   private pendingContext?: ContextState;
   private contextTimer?: ReturnType<typeof setTimeout>;
@@ -156,6 +157,10 @@ class AgentWatch implements IDisposable {
       }
       this.subscriptions.push(
         onCoreLoopEvent(bus, 'prompt.canceled', (event) => {
+          if (event.canceled) {
+            this.canceledPromptIds.add(event.promptId);
+            this.schedule();
+          }
           if (event.startingTurnId === undefined) return;
           const loop = optionalService(this.handle, IAgentLoopService)?.loop;
           if (loop === undefined) return;
@@ -210,6 +215,7 @@ class AgentWatch implements IDisposable {
 
   dispose(): void {
     this.disposed = true;
+    this.canceledPromptIds.clear();
     for (const subscription of this.subscriptions) subscription.dispose();
     this.subscriptions.length = 0;
     if (this.contextTimer !== undefined) clearTimeout(this.contextTimer);
@@ -306,9 +312,14 @@ class AgentWatch implements IDisposable {
 
     const queue = this.queueMessage();
     const nextQueue = queueKey(queue);
-    if (nextQueue !== this.lastQueue) {
+    if (nextQueue !== this.lastQueue || this.canceledPromptIds.size > 0) {
       this.lastQueue = nextQueue;
-      this.send(this.agentId, queue);
+      const canceledPromptIds = [...this.canceledPromptIds];
+      this.canceledPromptIds.clear();
+      this.send(this.agentId, {
+        ...queue,
+        ...(canceledPromptIds.length > 0 ? { canceled_prompt_ids: canceledPromptIds } : {}),
+      });
     }
 
     const context = this.tryReadContext('flush');

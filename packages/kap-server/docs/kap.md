@@ -139,7 +139,7 @@ curl -sf "${ORIGIN}/api/v1/sessions/${SID}/agents/main/turns?page_size=5" \
 
 `notice` frames are live warning or error events from an agent. They are not part of the turns and are not replayed on reconnect. On subscribe, the initial `turns` or `turns.failed` frame precedes turn, item, and notice frames.
 
-Per-agent `queue` frames (`{ type: "queue", session_id, agent_id, inputs: [...] }`) mirror that agent's waiting FIFO on subscribe and on every change (full replacement). Each input carries `command_id`, `prompt_id`, `kind` (`"prompt"` or `"compact"`), `user_message_id`, `content`, `created_at`, and optional `skills`, `client_metadata`, or `instruction`. Steered and active items are absent from `inputs`.
+Per-agent `queue` frames (`{ type: "queue", session_id, agent_id, inputs: [...] }`) mirror that agent's waiting FIFO on subscribe and on every change (full replacement). Each input carries `command_id`, `prompt_id`, `kind` (`"prompt"` or `"compact"`), `user_message_id`, `content`, `created_at`, and optional `skills`, `client_metadata`, or `instruction`. Steered and active items are absent from `inputs`. Live updates also include `canceled_prompt_ids` when queued or pre-start commands were withdrawn since the previous frame, so clients can drop local optimistic bubbles for withdrawn prompts while keeping bubbles for items that left `inputs` to start a turn.
 
 `model.not_configured` reports that the main session's saved model alias is no longer configured; `title` contains the removed alias. History and read endpoints remain read-only, and the server does not rebind or clear the model. First-party UI may use this event to let the user choose another model through the existing model picker.
 

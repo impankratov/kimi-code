@@ -3013,6 +3013,75 @@ describe('SessionEventBroadcaster', () => {
       await settle();
       expect(statuses()).toEqual(['idle', 'running', 'idle']);
     });
+
+    it('publishes canceled_prompt_ids on live queue updates without leaking into snapshots or normal turn starts', async () => {
+      const lc = new FakeLifecycle();
+      const main = lc.addAgent('main');
+      withAgentState(main);
+      sessions.set('s1', lc);
+      const queuedEntry = (id: string) => ({
+        kind: 'prompt',
+        message: { id, role: 'user', content: [{ type: 'text', text: id }], attributes: { promptId: id } },
+      });
+      let commands = [queuedEntry('p1'), queuedEntry('p2')];
+      let notifyQueue: (() => void) | undefined;
+      Object.assign(main.accessor.get(IAgentLoopService) as Record<string, unknown>, {
+        loop: {
+          state: { get inbox() { return { commands, notify: [], remind: [] }; } },
+          onDidChangeQueue: (listener: () => void) => {
+            notifyQueue = listener;
+            return () => {};
+          },
+        },
+      });
+      bc = makeBroadcasterForAgents();
+
+      const view = collectingTarget();
+      await bc.subscribe('s1', view.target, ['main']);
+      const queueFrames = (target: ReturnType<typeof collectingTarget>) =>
+        target.envelopes.filter((frame) => frame.type === 'queue');
+      expect(queueFrames(view)).toHaveLength(1);
+      expect(queueFrames(view)[0]).toMatchObject({ inputs: [{ prompt_id: 'p1' }, { prompt_id: 'p2' }] });
+      expect(queueFrames(view)[0]).not.toHaveProperty('canceled_prompt_ids');
+
+      commands = [queuedEntry('p2')];
+      notifyQueue?.();
+      await settle();
+      expect(queueFrames(view)).toHaveLength(2);
+      expect(queueFrames(view)[1]).toMatchObject({ inputs: [{ prompt_id: 'p2' }] });
+      expect(queueFrames(view)[1]).not.toHaveProperty('canceled_prompt_ids');
+
+      commands = [];
+      main.bus.emit(agentEvent('core.loop.event', {
+        agentId: 'main',
+        event: { type: 'prompt.canceled', promptId: 'p2', canceled: true },
+      }));
+      notifyQueue?.();
+      await settle();
+      expect(queueFrames(view)).toHaveLength(3);
+      expect(queueFrames(view)[2]).toMatchObject({ inputs: [], canceled_prompt_ids: ['p2'] });
+
+      const lateView = collectingTarget();
+      await bc.subscribe('s1', lateView.target, ['main']);
+      expect(queueFrames(lateView)).toHaveLength(1);
+      expect(queueFrames(lateView)[0]).toMatchObject({ inputs: [] });
+      expect(queueFrames(lateView)[0]).not.toHaveProperty('canceled_prompt_ids');
+
+      main.bus.emit(agentEvent('core.loop.event', {
+        agentId: 'main',
+        event: { type: 'prompt.canceled', promptId: 'steered-1', canceled: true },
+      }));
+      await settle();
+      expect(queueFrames(view)).toHaveLength(4);
+      expect(queueFrames(view)[3]).toMatchObject({ inputs: [], canceled_prompt_ids: ['steered-1'] });
+
+      main.bus.emit(agentEvent('core.loop.event', {
+        agentId: 'main',
+        event: { type: 'prompt.canceled', promptId: 'missing', canceled: false },
+      }));
+      await settle();
+      expect(queueFrames(view)).toHaveLength(4);
+    });
   });
 });
 

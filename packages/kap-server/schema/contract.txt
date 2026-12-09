@@ -4596,6 +4596,8 @@ ws server message notice: object
 ws server message ping.type: const "ping"
 ws server message ping: object
 ws server message queue.agent_id: string minLength=1
+ws server message queue.canceled_prompt_ids: array optional
+ws server message queue.canceled_prompt_ids[]: string minLength=1
 ws server message queue.event_created_at: string
 ws server message queue.inputs: array
 ws server message queue.inputs[].client_metadata: object optional

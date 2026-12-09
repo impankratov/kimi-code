@@ -574,6 +574,7 @@ export interface WireQueuedInput {
 export interface WireQueueFrame extends WireAgentFrameBase {
   type: 'queue';
   inputs: WireQueuedInput[];
+  canceled_prompt_ids?: string[];
 }
 
 export type WireAgentFeedFrame = WireAgentStateFrame | WireContextFrame | WireGoalFrame | WireTodoFrame | WireQueueFrame;

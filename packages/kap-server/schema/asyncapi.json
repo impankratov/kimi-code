@@ -2327,6 +2327,13 @@
               "minLength": 1,
               "type": "string"
             },
+            "canceled_prompt_ids": {
+              "items": {
+                "minLength": 1,
+                "type": "string"
+              },
+              "type": "array"
+            },
             "event_created_at": {
               "type": "string"
             },
@@ -2765,7 +2772,7 @@
           ],
           "type": "object"
         },
-        "summary": "Waiting command queue (prompts and manual compactions) of one subscribed agent, sent when a connection starts receiving that agent and on every change; it replaces the client list.",
+        "summary": "Waiting command queue (prompts and manual compactions) of one subscribed agent, sent when a connection starts receiving that agent and on every change; it replaces the client list. Live updates also carry canceled_prompt_ids for commands withdrawn since the previous frame (distinct from commands that left the queue to start a turn).",
         "title": "Queue"
       },
       "response": {

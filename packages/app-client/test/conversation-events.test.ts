@@ -229,7 +229,11 @@ async function boot(opts: { deferPages?: boolean; sessionIds?: string[]; promptP
   const turnEndReads = { getGitStatus, getSessionWarnings, listSkills, generateSessionTitle };
   const event = (sid: string, appEvent: AppEvent) => handlers!.onEvent(appEvent, { sessionId: sid });
 
-  const queue = (sid: string, inputs: Parameters<NonNullable<KimiEventHandlers['onAgentQueue']>>[2]) => handlers!.onAgentQueue?.(sid, 'main', inputs);
+  const queue = (
+    sid: string,
+    inputs: Parameters<NonNullable<KimiEventHandlers['onAgentQueue']>>[2],
+    canceledPromptIds?: Parameters<NonNullable<KimiEventHandlers['onAgentQueue']>>[3],
+  ) => handlers!.onAgentQueue?.(sid, 'main', inputs, canceledPromptIds);
 
   return { api, client, submitPrompt, frame, startTurn, endTurn, agentStatus, event, queue, sentPromptId, warningsStore, turnEndReads };
 }
@@ -474,6 +478,32 @@ describe('conversation events in the client', () => {
     h.queue('s1', []);
     h.frame('s1', { type: 'turn.ended', turn: { ...running, status: 'ended', outcome: 'completed' } });
     await vi.waitFor(() => expect(h.client.queued.value).toEqual([]));
+  });
+
+  it('drops the submitter optimistic bubble when another client withdraws a queued prompt mid-turn', async () => {
+    const h = await boot();
+    const { promptStore } = await import('../src/stores/prompt');
+    h.startTurn('s1', 0, 'p_a', 'first');
+    h.submitPrompt.mockImplementationOnce(async (_sid, input) => ({
+      promptId: input.promptId!,
+      userMessageId: input.promptId!,
+      status: 'queued',
+      acceptedAs: 'queue',
+    }));
+    await expect(h.client.sendPrompt(h.client.createPromptEnvelope({ text: 'queued B' }))).resolves.toBe('queued');
+    const queuedId = h.sentPromptId(0);
+    h.queue('s1', [{ commandId: queuedId, promptId: queuedId, kind: 'prompt', content: [{ type: 'text', text: 'queued B' }], createdAt: AT }]);
+    await vi.waitFor(() => expect(h.client.queued.value.map((entry) => entry.text)).toEqual(['queued B']));
+    expect(h.client.turns.value.map((turn) => turn.id)).toEqual(['p_a']);
+
+    h.queue('s1', [], [queuedId]);
+
+    expect(h.client.queued.value).toEqual([]);
+    expect(h.client.turns.value.map((turn) => turn.id)).toEqual(['p_a']);
+    expect(promptStore().optimisticMessagesBySession['s1']).toBeUndefined();
+
+    h.endTurn('s1', 0);
+    await vi.waitFor(() => expect(h.client.working.value).toBe(false));
   });
 
   it('reads the main turn state and drives the prompt prediction lifecycle after a normal turn', async () => {

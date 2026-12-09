@@ -279,6 +279,25 @@ describe('server queue mirror', () => {
     expect((promptStore().optimisticMessagesBySession[s] ?? []).map((m) => m.id)).toEqual(['m2']);
   });
 
+  it('drops optimistic bubbles for withdrawn prompt ids while keeping normal dequeues and same-tick requeues', () => {
+    const s = sid();
+    promptStore().addOptimisticMessage(s, bubble('m1', { 'kimiWeb.promptId': 'p1', 'kimiWeb.queued': true }));
+    promptStore().addOptimisticMessage(s, bubble('m2', { 'kimiWeb.promptId': 'p2', 'kimiWeb.queued': true }));
+    promptStore().setQueue(s, [queuedInput('p1'), queuedInput('p2')]);
+
+    promptStore().setQueue(s, [queuedInput('p2')]);
+    expect((promptStore().optimisticMessagesBySession[s] ?? []).map((m) => m.id)).toEqual(['m1', 'm2']);
+
+    promptStore().setQueue(s, [queuedInput('p2')], ['p1']);
+    expect((promptStore().optimisticMessagesBySession[s] ?? []).map((m) => m.id)).toEqual(['m2']);
+
+    promptStore().setQueue(s, [queuedInput('p2')], ['p2']);
+    expect((promptStore().optimisticMessagesBySession[s] ?? []).map((m) => m.id)).toEqual(['m2']);
+
+    promptStore().setQueue(s, [], ['p2']);
+    expect(promptStore().optimisticMessagesBySession[s]).toBeUndefined();
+  });
+
   it('dropQueueEntry and clearQueue remove mirrored entries', () => {
     const s = sid();
     promptStore().setQueue(s, [queuedInput('a'), queuedInput('b')]);

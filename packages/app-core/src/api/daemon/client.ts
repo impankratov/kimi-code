@@ -2441,7 +2441,7 @@ export class DaemonKimiWebApi implements KimiWebApi {
             handlers.onAgentTodos?.(sessionId, agentId, frame.items);
             return;
           case 'queue':
-            handlers.onAgentQueue?.(sessionId, agentId, frame.inputs.map(toAppQueuedInput));
+            handlers.onAgentQueue?.(sessionId, agentId, frame.inputs.map(toAppQueuedInput), frame.canceled_prompt_ids);
             return;
         }
       },
