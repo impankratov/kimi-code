@@ -26,6 +26,7 @@ import { IEventBus } from '#/app/event/eventBus';
 import { IConfigService } from '#/app/config/config';
 import { DEFAULT_MCP_STARTUP_WAIT_MS, MCP_SECTION, type McpSection } from '#/app/mcpConfig/configSection';
 import { ISessionMcpHandle } from '#/session/mcp/sessionMcpHandle';
+import { mcpToolRemovedMessage } from '#/agent/mcp/tools/mcp';
 import { sanitizeMcpNamePart } from '#/mcpCore/tool-naming';
 import { timeoutOutcome } from '#/_base/utils/promise';
 
@@ -787,6 +788,14 @@ export class AgentToolSelectService extends Service implements IAgentToolSelectS
 
   private describeMissingTool(name: string): string | undefined {
     if (this.toolRegistry.resolve(name) !== undefined) return undefined;
+    if (
+      isMcpToolName(name) &&
+      this.mcpHandle.connectionManager.list().some(
+        (entry) => entry.status === 'removed' && name.startsWith(`mcp__${sanitizeMcpNamePart(entry.name)}__`),
+      )
+    ) {
+      return mcpToolRemovedMessage(name);
+    }
     if (!this.historicallyLoadedToolNames().has(name)) return undefined;
     if (isMcpToolName(name)) {
       return (

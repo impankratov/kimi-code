@@ -1,4 +1,4 @@
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { produce } from 'immer';
 
 import { DisposableStore, toDisposable, type IDisposable } from '#/_base/di/lifecycle';
@@ -68,7 +68,7 @@ import { registerLogServices } from '../../_base/log/stubs';
 import { IConfigService } from '#/app/config/config';
 import { stubConfigService } from '../../app/config/stubs';
 import { ISessionMcpHandle } from '#/session/mcp/sessionMcpHandle';
-import { McpConnectionManager } from '#/mcpCore/connection-manager';
+import { McpConnectionManager, type McpServerEntry } from '#/mcpCore/connection-manager';
 import { recordingTelemetry } from '../../app/telemetry/stubs';
 import { registerStateServices } from '../../state/stubs';
 import { registerToolResultTruncationServices } from '../../agent/toolResultTruncation/stubs';
@@ -494,7 +494,6 @@ function registerSharedServices(
     _serviceBrand: undefined,
     ready: Promise.resolve(),
     connectionManager: new McpConnectionManager(),
-    isBaselineServer: () => true,
   } satisfies ISessionMcpHandle);
   reg.define(IAgentToolRegistryService, AgentToolRegistryService);
   reg.define(IAgentToolSelectService, AgentToolSelectService);
@@ -2451,6 +2450,25 @@ describe('AgentToolSelectService missing tool wording', () => {
     const results = await execute(h, toolCall('call-1', MCP_GONE));
     expect(results[0]!.result.output).toBe(`Tool "${MCP_GONE}" not found`);
   });
+
+  it.each(['loaded', 'inline'] as const)(
+    'reports a removed MCP server as permanently removed instead of reconnecting (%s)',
+    async (kind) => {
+      const h = createExecutorHarness();
+      if (kind === 'loaded') h.contextMemory.messages.push(schemaMessage(MCP_GONE));
+      vi.spyOn(h.ix.get(ISessionMcpHandle).connectionManager, 'list').mockReturnValue([
+        { name: 'srv', status: 'removed' } as McpServerEntry,
+      ]);
+
+      const results = await execute(h, toolCall('call-1', MCP_GONE));
+
+      expect(results[0]!.result.isError).toBe(true);
+      expect(results[0]!.result.output).toBe(
+        `MCP server for tool "${MCP_GONE}" has been removed ` +
+          '(plugin uninstalled or config deleted). Do not call this tool again.',
+      );
+    },
+  );
 
   it('reports a loaded user tool that is no longer registered', async () => {
     const h = createExecutorHarness();
