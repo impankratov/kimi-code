@@ -219,11 +219,13 @@ extra_skill_dirs = []
 #   env:
 #     max_edge_px <- KIMI_IMAGE_MAX_EDGE_PX (custom parse)
 #     read_byte_budget <- KIMI_IMAGE_READ_BYTE_BUDGET (custom parse)
+#     upload_byte_budget <- KIMI_IMAGE_UPLOAD_BYTE_BUDGET (custom parse)
 # ##########################################################################
 
 [image]
 # max_edge_px: integer
 # read_byte_budget: integer
+# upload_byte_budget: integer
 
 # ##########################################################################
 # loopControl (config.toml: loop_control)

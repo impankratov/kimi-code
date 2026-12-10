@@ -486,9 +486,10 @@ Both values must be positive integers. A call's `max_chars` overrides the defaul
 | Field | Type | Default | Description |
 | --- | --- | --- | --- |
 | `max_edge_px` | `integer` | `2000` | Longest-edge ceiling in pixels; larger images scale down proportionally. Raising it preserves more detail at the cost of larger request bodies |
-| `read_byte_budget` | `integer` | `262144` (256 KB) | Per-image byte budget for images the model reads for itself (`ReadMediaFile` default reads); `region` and `full_resolution` read-backs are exempt |
+| `read_byte_budget` | `integer` | `512000` (500 KB) | Per-image byte budget for images the model reads for itself (`ReadMediaFile` default reads) when they are sent to the model inline; larger images are compressed before sending. `region` and `full_resolution` read-backs are exempt |
+| `upload_byte_budget` | `integer` | Unlimited | Per-image byte budget for images the model reads for itself when they are uploaded to the model as files (for example with Kimi models), independent of `read_byte_budget`; larger images are compressed before uploading. When unset, uploaded images are only bounded by `max_edge_px`. `region` and `full_resolution` read-backs are exempt |
 
-`max_edge_px` can be overridden by the `KIMI_IMAGE_MAX_EDGE_PX` environment variable and `read_byte_budget` by `KIMI_IMAGE_READ_BYTE_BUDGET`; both take higher priority than `config.toml`.
+`max_edge_px` can be overridden by the `KIMI_IMAGE_MAX_EDGE_PX` environment variable, `read_byte_budget` by `KIMI_IMAGE_READ_BYTE_BUDGET`, and `upload_byte_budget` by `KIMI_IMAGE_UPLOAD_BYTE_BUDGET`; all take higher priority than `config.toml`.
 
 ## `database`
 

@@ -102,6 +102,27 @@ max_context_size = "large"
     ]);
   });
 
+  it('reads [image] upload_byte_budget and writes a change back to config.toml', async () => {
+    const dir = await makeTempDir();
+    const file = join(dir, 'config.toml');
+    await writeFile(file, '[image]\nupload_byte_budget = 262144\n');
+
+    const { config, fileWarnings } = loadRuntimeConfigSafe(file, {});
+    expect(fileWarnings).toEqual([]);
+    expect(config.image).toEqual({ uploadByteBudget: 262144 });
+
+    await writeConfigFile(file, { ...config, image: { ...config.image, uploadByteBudget: 524288 } });
+    expect(await readFile(file, 'utf-8')).toBe('[image]\nupload_byte_budget = 524288\n');
+  });
+
+  it('rejects a non-positive [image] upload_byte_budget the way the engine does', async () => {
+    const text = '[image]\nupload_byte_budget = 0\n';
+
+    await expect(createKimiConfigRpc().validateConfigToml({ text })).rejects.toMatchObject({
+      details: { validationIssues: [{ path: ['image', 'uploadByteBudget'] }] },
+    });
+  });
+
   it.each([
     ['a hook on an event added after the SDK schema', '[[hooks]]\nevent = "TurnStarted"\ncommand = "echo hi"\n'],
     [

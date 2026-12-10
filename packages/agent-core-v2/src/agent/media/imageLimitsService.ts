@@ -19,10 +19,18 @@ export class ImageLimitsService implements IImageLimitsService {
   readByteBudget(): number {
     return positiveIntOr(this.config.get<ImageConfig>(IMAGE_SECTION)?.readByteBudget, READ_IMAGE_BYTE_BUDGET);
   }
+
+  uploadByteBudget(): number | undefined {
+    return positiveInt(this.config.get<ImageConfig>(IMAGE_SECTION)?.uploadByteBudget);
+  }
 }
 
 function positiveIntOr(value: number | undefined, fallback: number): number {
-  return value !== undefined && Number.isInteger(value) && value > 0 ? value : fallback;
+  return positiveInt(value) ?? fallback;
+}
+
+function positiveInt(value: number | undefined): number | undefined {
+  return value !== undefined && Number.isInteger(value) && value > 0 ? value : undefined;
 }
 
 registerScopedService(

@@ -906,8 +906,10 @@ describe('image config section', () => {
       registry.validate(IMAGE_SECTION, { maxEdgePx: 1500, readByteBudget: 131072 }),
     ).toEqual({ maxEdgePx: 1500, readByteBudget: 131072 });
     expect(registry.validate(IMAGE_SECTION, { maxEdgePx: 1500 })).toEqual({ maxEdgePx: 1500 });
+    expect(registry.validate(IMAGE_SECTION, { uploadByteBudget: 1048576 })).toEqual({ uploadByteBudget: 1048576 });
     expect(() => registry.validate(IMAGE_SECTION, { maxEdgePx: 0 })).toThrow();
     expect(() => registry.validate(IMAGE_SECTION, { readByteBudget: 1.5 })).toThrow();
+    expect(() => registry.validate(IMAGE_SECTION, { uploadByteBudget: 0 })).toThrow();
   });
 
   it('re-applies image env bindings on every get() and ignores invalid env', async () => {
@@ -927,13 +929,16 @@ describe('image config section', () => {
 
     env['KIMI_IMAGE_MAX_EDGE_PX'] = 'abc';
     env['KIMI_IMAGE_READ_BYTE_BUDGET'] = '-1';
+    env['KIMI_IMAGE_UPLOAD_BYTE_BUDGET'] = '1.5';
     expect(config.get<ImageConfig>(IMAGE_SECTION)).toEqual({});
 
     env['KIMI_IMAGE_MAX_EDGE_PX'] = '1500';
     env['KIMI_IMAGE_READ_BYTE_BUDGET'] = '131072';
+    env['KIMI_IMAGE_UPLOAD_BYTE_BUDGET'] = '1048576';
     expect(config.get<ImageConfig>(IMAGE_SECTION)).toEqual({
       maxEdgePx: 1500,
       readByteBudget: 131072,
+      uploadByteBudget: 1048576,
     });
 
     env['KIMI_IMAGE_MAX_EDGE_PX'] = '2500';

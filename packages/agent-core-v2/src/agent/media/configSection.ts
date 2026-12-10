@@ -7,6 +7,7 @@ export const IMAGE_SECTION = 'image';
 
 export const IMAGE_MAX_EDGE_ENV = 'KIMI_IMAGE_MAX_EDGE_PX';
 export const IMAGE_READ_BYTE_BUDGET_ENV = 'KIMI_IMAGE_READ_BYTE_BUDGET';
+export const IMAGE_UPLOAD_BYTE_BUDGET_ENV = 'KIMI_IMAGE_UPLOAD_BYTE_BUDGET';
 
 function parsePositiveInt(raw: string): number | undefined {
   const value = raw.trim();
@@ -18,6 +19,7 @@ function parsePositiveInt(raw: string): number | undefined {
 export const imageEnvBindings: EnvBindings<ImageConfig> = envBindings(ImageConfigSchema, {
   maxEdgePx: { env: IMAGE_MAX_EDGE_ENV, parse: parsePositiveInt },
   readByteBudget: { env: IMAGE_READ_BYTE_BUDGET_ENV, parse: parsePositiveInt },
+  uploadByteBudget: { env: IMAGE_UPLOAD_BYTE_BUDGET_ENV, parse: parsePositiveInt },
 });
 
 export const stripImageEnv = stripEnvBoundFields(imageEnvBindings);

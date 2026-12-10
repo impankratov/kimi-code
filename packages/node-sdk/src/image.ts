@@ -26,7 +26,10 @@ export interface CompressImageOptions {
   readonly telemetry?: ImageCompressionTelemetry;
 }
 
-export type ImageLimitsReader = Pick<IImageLimitsService, 'maxEdgePx' | 'readByteBudget'>;
+export type ImageLimitsReader = Pick<
+  IImageLimitsService,
+  'maxEdgePx' | 'readByteBudget' | 'uploadByteBudget'
+>;
 
 export function compressImageForModel(
   bytes: Uint8Array,

@@ -164,7 +164,7 @@ describe('clipboard image paste compression', () => {
     readClipboardMedia.mockResolvedValue({ kind: 'image', bytes: big, mimeType: 'image/png' });
 
     const { store, pasteImage } = createPasteHarness({
-      imageLimits: { maxEdgePx: () => 800, readByteBudget: () => 256 * 1024 },
+      imageLimits: { maxEdgePx: () => 800, readByteBudget: () => 256 * 1024, uploadByteBudget: () => undefined },
     });
     await pasteImage();
 
